@@ -66,7 +66,7 @@ The Go module currently declares no third-party dependencies. See [go.mod](go.mo
 </p>
 
 <p align="center">
-  <img src="./assets/svarga-mesh-core-tests-1.gif" width="100%" alt="Svarga Mesh Core Go test execution in Termux">
+  <img src="./file_00000000b4dc82119f0a351f3f4dface.gif" width="100%" alt="Svarga Mesh Core Go test execution in Termux">
 </p>
 
 <p align="center">
