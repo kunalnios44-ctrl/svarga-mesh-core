@@ -74,7 +74,7 @@ The Go module currently declares no third-party dependencies. See [go.mod](go.mo
 </p>
 
 <p align="center">
-  <img src="./assets/svarga-mesh-core-tests-1.gif" width="100%" alt="Svarga Mesh Core verification recording">
+  <img src="./assets/svarga-mesh-verification.gif" width="100%" alt="Svarga Mesh Core verification recording">
 </p>
 
 <p align="center">
