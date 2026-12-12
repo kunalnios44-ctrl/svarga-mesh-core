@@ -28,15 +28,17 @@ This document is an index to inspectable source, tests, Git history and CI resul
 
 ## CI verification
 
-Workflow definition: [`.github/workflows/verify.yml`](../.github/workflows/verify.yml).
+Workflow definition: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
-Latest verified run before this update:
+Latest verified run:
 
-- [Run #61 — commit `f35d0bd`](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/47056463988)
-- Result: **success**
-- Completed steps: formatting check, `go vet ./...`, `go test -count=1 ./...`, and `go build ./...`.
+- [Run #48937299441 — commit `2df4b50`](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/48937299441)
+- Result: **success** (completed on 2026-12-12)
+- Functional job: `go test -count=1 ./...` and `go test -race -count=1 ./...` — success.
+- Static job: tracked-Go-file `gofmt` check and `go vet ./...` — success.
+- Reliability job: `go build ./...`, test-suite execution/RAM measurement and resource-report upload — success.
 
-A new workflow run must pass after any source or workflow change before that later revision can be described as CI-verified.
+This evidence applies to the linked commit only. A new workflow run must pass after any later source or workflow change before that later revision can be described as CI-verified.
 
 ## Reproduce checks locally
 

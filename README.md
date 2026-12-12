@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/verify.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/kunalnios44-ctrl/svarga-mesh-core/verify.yml?branch=main&style=for-the-badge&label=CI%20VERIFY" alt="GitHub Actions verification status">
+  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/kunalnios44-ctrl/svarga-mesh-core/ci.yml?branch=main&style=for-the-badge&label=CI%20VERIFY" alt="GitHub Actions verification status">
   </a>
   <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main">
     <img src="https://img.shields.io/github/last-commit/kunalnios44-ctrl/svarga-mesh-core?style=for-the-badge&label=LAST%20COMMIT" alt="Latest commit">
@@ -55,13 +55,13 @@ The project is developed with Go 1.26.4 in an Android Termux environment and ver
 | Go race detector | Race-enabled test run |
 | go build | Build verification |
 
-The Go module currently declares no third-party dependencies. See [go.mod](go.mod) and the [verification workflow](.github/workflows/verify.yml).
+The Go module currently declares no third-party dependencies. See [go.mod](go.mod) and the [verification workflow](.github/workflows/ci.yml).
 
 ## Live Demo & Proof of Work
 
 <p align="center">
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/verify.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/kunalnios44-ctrl/svarga-mesh-core/verify.yml?branch=main&style=for-the-badge&label=LIVE%20CI%20STATUS" alt="Current GitHub Actions verification status">
+  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/kunalnios44-ctrl/svarga-mesh-core/ci.yml?branch=main&style=for-the-badge&label=LIVE%20CI%20STATUS" alt="Current GitHub Actions verification status">
   </a>
 </p>
 
@@ -83,7 +83,7 @@ The Go module currently declares no third-party dependencies. See [go.mod](go.mo
 
 This recording shows a local test run. For reproducible verification of a specific repository revision, use the source code, test suite and GitHub Actions logs linked below.
 
-- **Automated verification:** [Open the GitHub Actions workflow](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/verify.yml)
+- **Automated verification:** [Open the GitHub Actions workflow](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml)
 - **Workflow history and logs:** [View all Actions runs](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
 - **Source and tests:** Browse the [repository](https://github.com/kunalnios44-ctrl/svarga-mesh-core) and its package test files.
 
@@ -124,7 +124,7 @@ The diagram represents current source packages. The CLI is not connected to the 
 
 ```text
 svarga-mesh-core/
-├── .github/workflows/verify.yml
+├── .github/workflows/ci.yml
 ├── assets/
 │   ├── svarga-mesh-banner.svg
 │   └── svarga-mesh-architecture.svg
@@ -160,7 +160,7 @@ go build ./...
 
 GitHub Actions runs the formatting check, vet, standard tests, race-enabled tests and build on pushes and pull requests targeting `main`.
 
-- [Verification workflow](.github/workflows/verify.yml)
+- [Verification workflow](.github/workflows/ci.yml)
 - [All workflow runs](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
 
 A passing workflow proves only that the configured checks passed for that revision. It is not a production-readiness or distributed-consensus certification.
