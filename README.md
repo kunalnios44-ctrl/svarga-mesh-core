@@ -87,6 +87,25 @@ go vet ./...
 go build ./...
 ```
 
+## Container image (GitHub Packages)
+
+The existing CI workflow publishes a multi-platform container image to GitHub Container Registry **only after all three verification jobs pass**.
+
+**Image:** `ghcr.io/kunalnios44-ctrl/svarga-mesh-core`
+
+After the first successful publish:
+
+```sh
+docker pull ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
+docker run --rm -p 8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
+curl http://127.0.0.1:8080/healthz
+curl http://127.0.0.1:8080/version
+```
+
+The image packages the current `svargad` daemon only. Its HTTP endpoints provide local process health and version information; they do not provide peer replication, a cluster API, or a production-ready distributed control plane. The image is not available until the publish job completes successfully.
+
+[View this repository's packages](https://github.com/users/kunalnios44-ctrl/packages?repo_name=svarga-mesh-core).
+
 ## Architecture
 
 <p align="center">
@@ -113,6 +132,7 @@ The diagram represents current source packages. The CLI is not connected to the 
 ```text
 svarga-mesh-core/
 ├── .github/workflows/ci.yml
+├── Dockerfile
 ├── assets/
 │   ├── svarga-mesh-banner.svg
 │   └── svarga-mesh-architecture.svg
