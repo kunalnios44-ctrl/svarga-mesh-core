@@ -1,147 +1,191 @@
 # Svarga Mesh Core
 
+A Go project exploring the local building blocks behind a distributed control plane: durable records, state transitions, lease handling, policy checks, audit records, and a small local daemon.
+
 <p align="center">
   <img src="./assets/svarga-mesh-banner.svg" width="100%" alt="Svarga Mesh Core engineering banner">
 </p>
 
 <p align="center">
-  <strong>Go · Distributed Systems Foundations · Durable Storage · Control-Plane Primitives</strong>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Go-1.26.4-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.26.4">
-  <img src="https://img.shields.io/badge/Git-Version_Control-F05032?style=for-the-badge&logo=git&logoColor=white" alt="Git version control">
-  <img src="https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions">
-  <img src="https://img.shields.io/badge/Termux-Android_Development-000000?style=for-the-badge&logo=android&logoColor=white" alt="Termux development environment">
-  <img src="https://img.shields.io/badge/Dependencies-Go_Standard_Library-5B8C5A?style=for-the-badge" alt="No third-party Go module dependencies">
+  <strong>Go · Distributed Systems Foundations · Local Durability · Control-Plane Primitives</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml">
-    <img src="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions verification status">
+    <img src="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions status">
   </a>
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main">
-    <img src="https://img.shields.io/github/last-commit/kunalnios44-ctrl/svarga-mesh-core?style=for-the-badge&label=LAST%20COMMIT" alt="Latest commit">
-  </a>
+  <img src="https://img.shields.io/badge/Go-1.26.4-00ADD8?logo=go&logoColor=white" alt="Go 1.26.4">
+  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License">
+  <img src="https://img.shields.io/badge/Dependencies-Standard_Library-5B8C5A" alt="Go standard library">
 </p>
 
 <p align="center">
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
-  <a href="docs/PROOF_OF_WORK.md">Proof of Work</a> ·
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions">CI Runs</a> ·
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main">Commit History</a>
+  <a href="docs/PROOF_OF_WORK.md">Implementation evidence</a> ·
+  <a href="docs/VERIFICATION_LOG.md">Verification log</a> ·
+  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions">Actions</a> ·
+  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main">Commit history</a>
 </p>
 
 ---
 
-## Project overview
+## What this repository is
 
-Svarga Mesh Core is a Go engineering project for implementing and testing lower-level components that a distributed control plane may need. The repository currently contains local storage, state and safety primitives, a small local daemon, a local CLI, and an in-process control-plane workflow.
+Svarga Mesh Core is an engineering project for implementing and testing selected foundations that may be useful in a distributed control-plane system.
 
-The implementation is incremental. A package being present does not mean that a complete distributed protocol or production service exists.
+The current codebase includes local storage and state primitives, an in-process coordinator, a local command-line program, and a small HTTP daemon. These pieces are useful for exploring durability, state safety, policy decisions, and testable component boundaries.
 
-## Tooling and engineering workflow
+**This is not a complete distributed system or a production-ready Raft implementation.** In particular, the repository does not yet implement peer replication, quorum-based commits, or a networked cluster control plane. The implementation status and limits are documented below rather than implied by the project name.
 
-The project is developed with Go 1.26.4 in an Android Termux environment and versioned with Git. GitHub Actions provides the repository's automated verification workflow.
+## Current capabilities
 
-| Tool / practice | How it is used |
+| Component | What the current implementation does |
 |---|---|
-| Go 1.26.4 | Implementation, package tests and builds |
-| Git | Version history and reviewable changes |
-| GitHub Actions | Automated checks on pushes and pull requests to `main` |
-| gofmt | Formatting check for tracked Go source |
-| go vet | Static analysis checks |
-| go test | Package test suite |
-| Go race detector | Race-enabled test run |
-| go build | Build verification |
+| Disk WAL | Writes length-prefixed records, checks CRC32 integrity, syncs appends, and recovers from an incomplete final record. |
+| Consensus state | Models in-memory Raft role, term, and vote transitions, including stale-term rejection and same-term vote preservation. |
+| Consensus metadata | Stores metadata using JSON and temporary-file replacement. |
+| State machine | Applies explicit state transitions and supports deterministic event replay. |
+| Fencing guard | Uses a mutex-protected monotonic epoch to reject stale epochs inside the local process. |
+| Lease lifecycle | Models admission, activation, expiry, revocation, and failure transitions. |
+| Policy engine | Checks workload allowlists, SHA-256 digest format, TTL bounds, and permitted egress targets; issues an ephemeral local capability token after a successful evaluation. |
+| Audit chain | Maintains synchronized, in-memory SHA-256-linked records and verifies record integrity. |
+| Local coordinator | Runs policy, lease, and audit steps together in one process. |
+| Daemon | Serves local HTTP health and version endpoints and supports signal-aware shutdown. |
+| CLI | Provides local help, version, and status output. The status command explicitly reports that it is not connected to a running control plane. |
 
-The Go module currently declares no third-party dependencies. See [go.mod](go.mod) and the [verification workflow](.github/workflows/ci.yml).
+See [Proof of Work](docs/PROOF_OF_WORK.md) for links to the implementation and tests for each area.
 
-## Live Verification & Demonstration
+## Architecture
 
 <p align="center">
-  <img src="./assets/svarga-mesh-core-tests-1.gif" width="100%" alt="Recorded local Go test execution in Termux">
+  <img src="./assets/svarga-mesh-architecture.svg" width="100%" alt="Svarga Mesh Core current component architecture">
 </p>
 
-The GIF above is a **recorded local demonstration**, not a live application or a simulated dashboard. The live status badge at the top of this README is provided by GitHub Actions and reflects the workflow status for the default branch.
+The diagram describes package boundaries, not a fully connected runtime. The CLI does not currently manage the daemon through an API. The coordinator is exercised in-process through package tests and is not served by the daemon.
 
-### Verified CI evidence
+More detail: [Architecture notes](docs/ARCHITECTURE.md).
 
-Baseline run before this README update — **12 December 2026**:
+## Run locally
 
-- **Workflow:** [CI run #48945220190](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/48945220190)
-- **Revision:** `1aa7b3a3b45a9a1205ed9f4c2ff1fe8bcd607856`
-- **Overall result:** **Success**
-- **Formatting and static analysis:** `gofmt` and `go vet ./...` — **Success**
-- **Functional tests and race detection:** `go test -count=1 ./...` and `go test -race -count=1 ./...` — **Success**
-- **Build and resource measurement:** `go build ./...`, test execution measurement and report upload — **Success**
+### Requirements
 
-The run includes a `go-test-resource-report` artifact. Open the [exact workflow run](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/48945220190) to inspect its job logs and artifact. Resource measurements are not copied into this README as permanent performance claims.
+- Go 1.26.4
+- Git
+- A supported Go development environment
 
-To reproduce the checks locally from the repository root:
+The project has been developed using Go in an Android Termux environment. The repository's Go module currently declares no third-party module dependencies.
+
+### Get the source and run checks
 
 ```sh
+git clone https://github.com/kunalnios44-ctrl/svarga-mesh-core.git
+cd svarga-mesh-core
+
 go test -count=1 ./...
 go test -race -count=1 ./...
 go vet ./...
 go build ./...
 ```
 
-## Container image (GitHub Packages)
-
-The existing CI workflow publishes a multi-platform container image to GitHub Container Registry **only after all three verification jobs pass**.
-
-**Image:** `ghcr.io/kunalnios44-ctrl/svarga-mesh-core`
-
-After the first successful publish:
+To check formatting without modifying files:
 
 ```sh
-docker pull ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
-docker run --rm -p 8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
+gofmt -l $(git ls-files -- '*.go')
+```
+
+The CI workflow performs its own tracked-file formatting check and fails if any Go source file needs formatting.
+
+### Run the local daemon
+
+Build and start the daemon:
+
+```sh
+go run ./cmd/svargad
+```
+
+In another terminal, check its local endpoints:
+
+```sh
 curl http://127.0.0.1:8080/healthz
 curl http://127.0.0.1:8080/version
 ```
 
-The image packages the current `svargad` daemon only. Its HTTP endpoints provide local process health and version information; they do not provide peer replication, a cluster API, or a production-ready distributed control plane. The image is not available until the publish job completes successfully.
+The daemon's health endpoint reports local process health only. It does not report peer connectivity, cluster health, quorum, or application readiness.
 
-[View this repository's packages](https://github.com/users/kunalnios44-ctrl/packages?repo_name=svarga-mesh-core).
+The CLI can be built and inspected with:
 
-## Architecture
+```sh
+go run ./cmd/svargactl help
+go run ./cmd/svargactl version
+go run ./cmd/svargactl status
+```
 
-<p align="center">
-  <img src="./assets/svarga-mesh-architecture.svg" width="100%" alt="Current Svarga Mesh Core component architecture">
-</p>
+The status command is informational; it does not query or control the daemon.
 
-The diagram represents current source packages. The CLI is not connected to the daemon through a management API. There is no peer replication or multi-node control plane in this revision.
+## Automated verification
 
-## Implemented components
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs three verification jobs on pushes and pull requests targeting `main`:
 
-- **Disk WAL** — Length-prefixed records, CRC32 integrity, append sync and incomplete-tail recovery. ([source](internal/wal/))
-- **Consensus state** — In-memory Raft role, term and vote state; metadata is stored separately. ([source](internal/consensus/))
-- **Fencing** — Mutex-protected monotonic epoch guard and stale-epoch rejection. ([source](internal/fencing/))
-- **State machine** — Explicit deterministic state transitions and event replay. ([source](internal/statemachine/))
-- **Lease lifecycle** — Admission, activation, expiry, revocation and failure transitions. ([source](internal/lease/))
-- **Policy engine** — Workload allowlist, SHA-256 digest validation, TTL bounds and egress allowlist. ([source](internal/policy/))
-- **Audit log** — In-memory SHA-256-linked records with integrity verification and synchronized access. ([source](internal/audit/))
-- **Local coordinator** — In-process policy, lease and audit workflow. ([source](internal/controlplane/))
-- **Daemon** — Local HTTP health/version endpoints and signal-aware shutdown. ([source](cmd/svargad/))
-- **CLI** — Local version/help and explicitly disconnected status commands. ([source](cmd/svargactl/))
+1. **Functional tests and race detection** — `go test -count=1 ./...` and `go test -race -count=1 ./...`.
+2. **Formatting and static analysis** — tracked Go source formatting check and `go vet ./...`.
+3. **Build and resource measurement** — `go build ./...`, test-suite execution and peak-RAM measurement, followed by upload of a resource report.
+
+For eligible pushes to `main` and version tags, a fourth job builds and publishes the daemon container image after all three verification jobs succeed.
+
+### Latest verified workflow run
+
+<details>
+<summary>Run #48946923948 — 12 December 2026</summary>
+
+- Revision: `e21f16cd6c1ee78cf3c9ecbc1dd804dfa9d1032d`
+- Overall result: **Success**
+- Functional tests and race detection: **Success**
+- Formatting and static analysis: **Success**
+- Build and resource measurement/report upload: **Success**
+- Multi-platform container build and GHCR publish: **Success**
+
+[Open the exact GitHub Actions run](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/48946923948).
+
+This result applies to the revision shown above. A later commit needs its own successful run before that newer revision can be described as verified. The resource report is available as a workflow artifact; its measurements are not presented here as permanent performance claims.
+
+</details>
+
+## Container image
+
+The workflow publishes the daemon image to GitHub Container Registry after the three verification jobs pass.
+
+```sh
+docker pull ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
+docker run --rm -p 8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
+```
+
+Then, from the host:
+
+```sh
+curl http://127.0.0.1:8080/healthz
+curl http://127.0.0.1:8080/version
+```
+
+The image contains the current `svargad` daemon. It does not add peer replication, a cluster API, or distributed consensus capabilities.
+
+[View published packages](https://github.com/users/kunalnios44-ctrl/packages?repo_name=svarga-mesh-core).
 
 ## Repository layout
 
 ```text
 svarga-mesh-core/
 ├── .github/workflows/ci.yml
-├── Dockerfile
 ├── assets/
 │   ├── svarga-mesh-banner.svg
-│   └── svarga-mesh-architecture.svg
+│   ├── svarga-mesh-architecture.svg
+│   └── svarga-mesh-core-tests-1.gif
 ├── cmd/
 │   ├── svargactl/
 │   └── svargad/
 ├── docs/
 │   ├── ARCHITECTURE.md
-│   └── PROOF_OF_WORK.md
+│   ├── PROOF_OF_WORK.md
+│   └── VERIFICATION_LOG.md
 ├── internal/
 │   ├── audit/
 │   ├── consensus/
@@ -151,120 +195,52 @@ svarga-mesh-core/
 │   ├── policy/
 │   ├── statemachine/
 │   └── wal/
+├── scenarios/
+├── Dockerfile
+├── LICENSE
 └── go.mod
 ```
 
-## Verification
+## Current limitations
 
-Run from the repository root with Go 1.26.4:
+The following work remains before this could be considered a distributed control-plane implementation:
 
-```sh
-gofmt -w $(find . -name '*.go' -type f)
-go vet ./...
-go test -count=1 ./...
-go test -race -count=1 ./...
-go build ./...
-```
+- Peer-to-peer RPC, authenticated peer identity, and protocol validation.
+- Raft `RequestVote` and `AppendEntries` handling.
+- Election timers, heartbeats, leader changes, and quorum accounting.
+- Replicated log, quorum commit, and state-machine integration.
+- Persistent consensus term/vote integration and crash-safe recovery.
+- Snapshot creation, restore, log compaction, and membership changes.
+- Multi-node partition, crash, and recovery tests.
+- Resource-side distributed fencing and production operational controls.
 
-GitHub Actions runs the formatting check, vet, standard tests, race-enabled tests and build on pushes and pull requests targeting `main`.
+There are also important local boundaries: the audit chain is in memory, the coordinator is an in-process workflow, the fencing guard is not a distributed lock, and daemon health is not cluster health.
 
-- [Verification workflow](.github/workflows/ci.yml)
-- [All workflow runs](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
+**Do not use this repository as a production consensus database or as the sole authority for critical writes.** Any future production use would require the missing distributed-safety work, operational hardening, and independent review.
 
-A passing workflow proves only that the configured checks passed for that revision. It is not a production-readiness or distributed-consensus certification.
+## Development and contribution notes
 
-## Current engineering boundaries
+Changes should remain reviewable and backed by source-level tests. For implementation details, start with the relevant package and its tests, then consult the architecture and proof-of-work documents.
 
-The following capabilities are not implemented as a complete distributed system:
-
-- Peer-to-peer RPC and authenticated peer identity
-- RequestVote / AppendEntries protocol handling
-- Election timers, heartbeats and quorum accounting
-- Replicated log and quorum commit
-- Snapshot creation, restore and log compaction
-- Cluster membership changes
-- Consensus-backed persistent term/vote integration
-- Multi-node partition, crash and recovery testing
-- Resource-side distributed fencing
-
-The audit chain is in-memory, not persistent external audit storage. The coordinator is a local workflow, not a networked control plane. The daemon health endpoint reports process health only; it does not report cluster health. The CLI status command does not query a running daemon.
-
-Do not use this repository as a production consensus database or as the sole authority for critical writes.
-
-## Documentation and evidence
-
-- [Architecture notes](docs/ARCHITECTURE.md)
-- [Proof of Work and verification evidence](docs/PROOF_OF_WORK.md)
-- [Verification log — dated CI evidence](docs/VERIFICATION_LOG.md)
+- [Source code](https://github.com/kunalnios44-ctrl/svarga-mesh-core)
 - [Commit history](https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main)
-- [Automated CI history](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
+- [CI history](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
+- [MIT License](LICENSE)
 
-Source code, tests, Git history and CI runs are the evidence for this project. Descriptions and diagrams explain those artifacts; they do not replace them.
+## AI assistance disclosure
 
-## AI assistance and verification disclosure
+AI assistance has been used during parts of planning, code review, debugging, and documentation. This is disclosed openly. The repository's source code, tests, commit history, and CI logs are the evidence for implementation and verification; AI-assisted text is not implementation evidence.
 
-AI assistance has been used during parts of planning, code review, debugging and documentation. This is stated openly rather than presenting AI-assisted text as implementation evidence.
-
-AI assistance does not mean that an AI system independently executed commands on the development device. Actual implementation and verification evidence must be checked in the source files, tests, commit history and workflow logs. Only checks that have actually completed successfully for a specific revision should be described as passing.
+This disclosure does not mean an AI system independently performed development work on the device or ran checks that are not shown in the repository.
 
 ## Contact
 
-<p align="center">
-  <a href="mailto:kunalnios44@gmail.com">
-    <img src="https://img.shields.io/badge/Email-Contact-D14836?style=for-the-badge" alt="Email">
-  </a>
-  <a href="https://github.com/kunalnios44-ctrl">
-    <img src="https://img.shields.io/badge/🐙-GitHub-181717?style=for-the-badge" alt="GitHub profile">
-  </a>
-</p>
-
-<p align="center">
-  ✉️ <a href="mailto:kunalnios44@gmail.com">kunalnios44@gmail.com</a><br>
-  🐙 <a href="https://github.com/kunalnios44-ctrl">kunalnios44-ctrl</a>
-</p>
-
-## Development environment
-
-- Device workflow: Android with Termux.
-- Language/toolchain: Go 1.26.4.
-- Module: `github.com/kunalnios44-ctrl/svarga-mesh-core`.
-- External Go module dependencies: none currently declared.
-
-## Tools & Technologies Used
-
-The following list reflects tools present in the repository workflow and technologies used by the current implementation.
-
-<p align="left">
-  <img src="https://img.shields.io/badge/Go-1.26.4-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.26.4">
-  <img src="https://img.shields.io/badge/Git-Version_Control-F05032?style=for-the-badge&logo=git&logoColor=white" alt="Git">
-  <img src="https://img.shields.io/badge/GitHub-Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions">
-  <img src="https://img.shields.io/badge/Termux-Android_Environment-000000?style=for-the-badge&logo=android&logoColor=white" alt="Termux">
-  <img src="https://img.shields.io/badge/Go_Standard_Library-No_Third--Party_Modules-5B8C5A?style=for-the-badge&logo=go&logoColor=white" alt="Go standard library">
-</p>
-
-### Verification tools
-
-- `gofmt` — Go source formatting.
-- `go vet` — static analysis.
-- `go test` — package tests.
-- `go test -race` — race-enabled tests.
-- `go build` — package build verification.
-
-### Engineering areas implemented
-
-- Local disk Write-Ahead Logging (WAL) and metadata persistence.
-- Raft-inspired consensus term, role and vote state foundations.
-- State-machine transitions and deterministic event replay.
-- Lease lifecycle and local fencing epochs.
-- Workload policy evaluation and audit hash-chain primitives.
-- In-process control-plane coordination.
-- Local Go HTTP daemon and command-line interface.
-
-These labels describe the current source and repository workflow. They do not imply a completed multi-node Raft cluster, production deployment, or distributed control plane.
+- **Email:** [kunalnios44@gmail.com](mailto:kunalnios44@gmail.com)
+- **GitHub:** [kunalnios44-ctrl](https://github.com/kunalnios44-ctrl)
 
 ---
 
 <p align="center">
   <strong>Kunal Kashyap</strong><br>
-  Go · Distributed Systems · Cloud Infrastructure · DevSecOps
+  Go · Distributed Systems Foundations · Cloud Infrastructure
 </p>
