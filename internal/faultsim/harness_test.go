@@ -6,9 +6,10 @@ func TestDeterministicFaultReplayAndRecovery(t *testing.T) {
 	steps := []Step{
 		{Seq: 1, Epoch: 1, Holder: "node-a", Payload: "init-state"},
 		{Seq: 2, Epoch: 1, Holder: "node-a", Payload: "partial-write", Fault: FaultTruncateWAL},
-		{Seq: 3, Epoch: 1, Holder: "node-a", Payload: "stale-writer-attempt", Fault: FaultStaleEpoch},
-		{Seq: 4, Epoch: 1, Holder: "node-a", Payload: "lease-drop", Fault: FaultLeaseExpire},
-		{Seq: 5, Epoch: 2, Holder: "node-b", Payload: "new-leader-takeover"},
+		{Seq: 3, Epoch: 2, Holder: "node-b", Payload: "new-leader-takeover"},
+		{Seq: 4, Epoch: 1, Holder: "node-a", Payload: "stale-writer-attempt", Fault: FaultStaleEpoch},
+		{Seq: 5, Epoch: 2, Holder: "node-b", Payload: "lease-drop", Fault: FaultLeaseExpire},
+		{Seq: 6, Epoch: 2, Holder: "node-b", Payload: "lease-reacquired"},
 	}
 
 	h1 := NewHarness(1, "node-a")
@@ -24,7 +25,7 @@ func TestDeterministicFaultReplayAndRecovery(t *testing.T) {
 		t.Fatalf("expected RecoveredTail=true after torn WAL tail")
 	}
 	if r1.RejectedCount < 1 {
-		t.Fatalf("expected stale epoch write to be rejected, got %d", r1.RejectedCount)
+		t.Fatalf("expected stale epoch write to be rejected after epoch 2 takeover, got %d", r1.RejectedCount)
 	}
 	if r1.FinalEpoch != 2 || r1.CurrentHolder != "node-b" {
 		t.Fatalf("unexpected final state: epoch=%d holder=%s", r1.FinalEpoch, r1.CurrentHolder)
