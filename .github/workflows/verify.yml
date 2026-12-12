@@ -103,10 +103,10 @@ jobs:
             echo "| 2 — Functional and race tests | ${PASS2:-not run} |"
             echo "| 3 — Repeatability, fault recovery and build | ${PASS3:-not run} |"
             echo
-            echo "## Peak memory by command"
+            echo "## Resource measurements by command"
             echo
-            echo "| Command | Peak RSS (KiB) |"
-            echo "|---|---:|"
+            echo "| Command | Peak RSS (MiB) | CPU utilization | Elapsed |"
+            echo "|---|---:|---:|---:|"
             found=0
             if [[ -d metrics ]]; then
               for file in metrics/*.time; do
@@ -114,15 +114,17 @@ jobs:
                 found=1
                 name="${file#metrics/}"
                 name="${name%.time}"
-                rss="$(awk -F: '/Maximum resident set size/ {gsub(/^[[:space:]]+/, "", $2); print $2}' "$file")"
-                echo "| $name | ${rss:-not recorded} |"
+                rss="$(awk -F: '/Maximum resident set size/ {gsub(/^[[:space:]]+/, "", $2); printf "%.1f", $2/1024}' "$file")"
+                cpu="$(awk -F: '/Percent of CPU this job got/ {gsub(/^[[:space:]]+/, "", $2); print $2}' "$file")"
+                elapsed="$(awk -F: '/Elapsed (wall clock) time/ {sub(/^[[:space:]]+/, "", $2); print $2}' "$file")"
+                echo "| $name | ${rss:-not recorded} | ${cpu:-not recorded} | ${elapsed:-not recorded} |"
               done
             fi
             if [[ "$found" -eq 0 ]]; then
-              echo "| No measured commands completed | — |"
+              echo "| No measured commands completed | — | — | — |"
             fi
             echo
-            echo "_Peak RSS is the maximum resident set size reported by GNU time for each command; it is not average runner RAM._"
+            echo "_Peak RSS is process maximum resident memory, not average runner RAM. CPU utilization and elapsed time are reported by GNU time._"
             echo
             if [[ "$PASS1" == "success" && "$PASS2" == "success" && "$PASS3" == "success" ]]; then
               echo "## Overall result: PASS"
