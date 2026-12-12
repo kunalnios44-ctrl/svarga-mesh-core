@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/kunalnios44-ctrl/svarga-mesh-core/ci.yml?branch=main&style=for-the-badge&label=CI%20VERIFY" alt="GitHub Actions verification status">
+    <img src="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions verification status">
   </a>
   <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main">
     <img src="https://img.shields.io/github/last-commit/kunalnios44-ctrl/svarga-mesh-core?style=for-the-badge&label=LAST%20COMMIT" alt="Latest commit">
@@ -33,7 +33,7 @@
 </p>
 
 ---
-- 
+
 ## Project overview
 
 Svarga Mesh Core is a Go engineering project for implementing and testing lower-level components that a distributed control plane may need. The repository currently contains local storage, state and safety primitives, a small local daemon, a local CLI, and an in-process control-plane workflow.
@@ -57,37 +57,28 @@ The project is developed with Go 1.26.4 in an Android Termux environment and ver
 
 The Go module currently declares no third-party dependencies. See [go.mod](go.mod) and the [verification workflow](.github/workflows/ci.yml).
 
-## Live Demo & Proof of Work
+## Live Verification & Demonstration
 
 <p align="center">
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/kunalnios44-ctrl/svarga-mesh-core/ci.yml?branch=main&style=for-the-badge&label=LIVE%20CI%20STATUS" alt="Current GitHub Actions verification status">
-  </a>
+  <img src="./assets/svarga-mesh-core-tests-1.gif" width="100%" alt="Recorded local Go test execution in Termux">
 </p>
 
-<p align="center">
-  <img src="./assets/svarga-mesh-core-tests-1.gif" width="100%" alt="Svarga Mesh Core test run recording">
-</p>
+The GIF above is a **recorded local demonstration**, not a live application or a simulated dashboard. The live status badge at the top of this README is provided by GitHub Actions and reflects the workflow status for the default branch.
 
-<p align="center">
-  <img src="./file_00000000b4dc82119f0a351f3f4dface.gif" width="100%" alt="Svarga Mesh Core additional demonstration recording">
-</p>
+### Verified CI evidence
 
-<p align="center">
-  <img src="./assets/svarga-mesh-core-verification.gif" width="100%" alt="Svarga Mesh Core verification recording">
-</p>
+Baseline run before this README update — **12 December 2026**:
 
-<p align="center">
-  <strong>Local test execution proof — Go package tests run with <code>go test -count=1 ./...</code> in Termux.</strong>
-</p>
+- **Workflow:** [CI run #48945220190](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/48945220190)
+- **Revision:** `1aa7b3a3b45a9a1205ed9f4c2ff1fe8bcd607856`
+- **Overall result:** **Success**
+- **Formatting and static analysis:** `gofmt` and `go vet ./...` — **Success**
+- **Functional tests and race detection:** `go test -count=1 ./...` and `go test -race -count=1 ./...` — **Success**
+- **Build and resource measurement:** `go build ./...`, test execution measurement and report upload — **Success**
 
-This recording shows a local test run. For reproducible verification of a specific repository revision, use the source code, test suite and GitHub Actions logs linked below.
+The run includes a `go-test-resource-report` artifact. Open the [exact workflow run](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/48945220190) to inspect its job logs and artifact. Resource measurements are not copied into this README as permanent performance claims.
 
-- **Automated verification:** [Open the GitHub Actions workflow](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml)
-- **Workflow history and logs:** [View all Actions runs](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
-- **Source and tests:** Browse the [repository](https://github.com/kunalnios44-ctrl/svarga-mesh-core) and its package test files.
-
-To reproduce the local checks from the repository root:
+To reproduce the checks locally from the repository root:
 
 ```sh
 go test -count=1 ./...
@@ -95,9 +86,6 @@ go test -race -count=1 ./...
 go vet ./...
 go build ./...
 ```
-
-
----
 
 ## Architecture
 
@@ -203,7 +191,7 @@ AI assistance does not mean that an AI system independently executed commands on
 
 <p align="center">
   <a href="mailto:kunalnios44@gmail.com">
-    <img src="https://img.shields.io/badge/✉️-Email- D14836?style=for-the-badge" alt="Email">
+    <img src="https://img.shields.io/badge/Email-Contact-D14836?style=for-the-badge" alt="Email">
   </a>
   <a href="https://github.com/kunalnios44-ctrl">
     <img src="https://img.shields.io/badge/🐙-GitHub-181717?style=for-the-badge" alt="GitHub profile">
