@@ -41,7 +41,7 @@ jobs:
           grep -E 'Elapsed \\(wall clock\\) time|Maximum resident set size|Exit status' verification-results/resource-usage.txt
 
       - name: Upload resource report
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: go-test-resource-report
           path: verification-results/resource-usage.txt
