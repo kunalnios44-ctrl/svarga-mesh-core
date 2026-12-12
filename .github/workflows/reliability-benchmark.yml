@@ -20,13 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: '1.26.4'
-          cache: true
+          cache: false
 
       - name: Verify all packages build
         run: go build ./...
@@ -38,10 +38,10 @@ jobs:
           mkdir -p verification-results
           /usr/bin/time -v -o verification-results/resource-usage.txt go test -count=1 ./...
           echo "Resource measurement completed."
-          grep -E 'Elapsed \(wall clock\) time|Maximum resident set size|Exit status' verification-results/resource-usage.txt
+          grep -E 'Elapsed \\(wall clock\\) time|Maximum resident set size|Exit status' verification-results/resource-usage.txt
 
       - name: Upload resource report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: go-test-resource-report
           path: verification-results/resource-usage.txt
