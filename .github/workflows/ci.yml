@@ -90,7 +90,7 @@ jobs:
           mkdir -p verification-results
           /usr/bin/time -v -o verification-results/resource-usage.txt go test -count=1 ./...
           echo "Resource measurement completed."
-          grep -E 'Elapsed \(wall clock\) time|Maximum resident set size|Exit status' verification-results/resource-usage.txt
+          grep -E 'Elapsed \\(wall clock\\) time|Maximum resident set size|Exit status' verification-results/resource-usage.txt
 
       - name: Upload resource report
         uses: actions/upload-artifact@v6
@@ -111,6 +111,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v5
+
+      - name: Set up QEMU for multi-platform builds
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Verify Docker Buildx is available
         run: docker buildx version
