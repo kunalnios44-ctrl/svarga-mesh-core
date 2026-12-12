@@ -1,4 +1,4 @@
-name: Verify
+name: Svarga Triple Verification
 
 on:
   push:
@@ -10,14 +10,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.ref }}
+  group: triple-verify-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Format, vet, test, race and build
+  triple-verification:
+    name: Three-pass verification and resource audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -28,24 +28,109 @@ jobs:
           go-version: '1.26.4'
           cache: false
 
-      - name: Check formatting
+      - name: Pass 1 — Code quality
+        id: pass1
         shell: bash
         run: |
-          files="$(gofmt -l $(git ls-files '*.go'))"
-          if [[ -n "$files" ]]; then
-            echo "Go files need gofmt:"
-            echo "$files"
-            exit 1
-          fi
+          set -euo pipefail
+          mkdir -p metrics
+          measure() {
+            local name="$1"
+            shift
+            echo "::group::${name}"
+            /usr/bin/time -v -o "metrics/${name}.time" "$@"
+            echo "::endgroup::"
+          }
+          measure gofmt-check bash -c '
+            files="$(gofmt -l $(git ls-files "*.go"))"
+            if [[ -n "$files" ]]; then
+              echo "Go files need gofmt:"
+              echo "$files"
+              exit 1
+            fi
+            echo "All tracked Go files are formatted."
+          '
+          measure go-vet go vet ./...
+          measure module-integrity go mod verify
 
-      - name: Vet
-        run: go vet ./...
+      - name: Pass 2 — Functional and concurrency tests
+        id: pass2
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p metrics
+          measure() {
+            local name="$1"
+            shift
+            echo "::group::${name}"
+            /usr/bin/time -v -o "metrics/${name}.time" "$@"
+            echo "::endgroup::"
+          }
+          measure unit-and-integration-tests go test -count=1 ./...
+          measure race-detection go test -race -count=1 ./...
 
-      - name: Test
-        run: go test -count=1 ./...
+      - name: Pass 3 — Repeatability, fault recovery and build
+        id: pass3
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p metrics
+          measure() {
+            local name="$1"
+            shift
+            echo "::group::${name}"
+            /usr/bin/time -v -o "metrics/${name}.time" "$@"
+            echo "::endgroup::"
+          }
+          measure repeatability-suite go test -count=3 ./...
+          measure fault-simulation-repeat go test -count=10 ./internal/faultsim
+          measure compile-all-packages go build ./...
 
-      - name: Race test
-        run: go test -race -count=1 ./...
-
-      - name: Build
-        run: go build ./...
+      - name: Verification and resource summary
+        if: always()
+        shell: bash
+        env:
+          PASS1: ${{ steps.pass1.outcome }}
+          PASS2: ${{ steps.pass2.outcome }}
+          PASS3: ${{ steps.pass3.outcome }}
+        run: |
+          {
+            echo "# Svarga Triple Verification Report"
+            echo
+            echo "| Pass | Result |"
+            echo "|---|---|"
+            echo "| 1 — Code quality | ${PASS1:-not run} |"
+            echo "| 2 — Functional and race tests | ${PASS2:-not run} |"
+            echo "| 3 — Repeatability, fault recovery and build | ${PASS3:-not run} |"
+            echo
+            echo "## Resource measurements by command"
+            echo
+            echo "| Command | Peak RSS (MiB) | CPU utilization | Elapsed |"
+            echo "|---|---:|---:|---:|"
+            found=0
+            if [[ -d metrics ]]; then
+              for file in metrics/*.time; do
+                [[ -f "$file" ]] || continue
+                found=1
+                name="${file#metrics/}"
+                name="${name%.time}"
+                rss="$(awk -F: '/Maximum resident set size/ {gsub(/^[[:space:]]+/, "", $2); printf "%.1f", $2/1024}' "$file")"
+                cpu="$(awk -F: '/Percent of CPU this job got/ {gsub(/^[[:space:]]+/, "", $2); print $2}' "$file")"
+                elapsed="$(awk -F: '/Elapsed (wall clock) time/ {sub(/^[[:space:]]+/, "", $2); print $2}' "$file")"
+                echo "| $name | ${rss:-not recorded} | ${cpu:-not recorded} | ${elapsed:-not recorded} |"
+              done
+            fi
+            if [[ "$found" -eq 0 ]]; then
+              echo "| No measured commands completed | — | — | — |"
+            fi
+            echo
+            echo "_Peak RSS is process maximum resident memory, not average runner RAM. CPU utilization and elapsed time are reported by GNU time._"
+            echo
+            if [[ "$PASS1" == "success" && "$PASS2" == "success" && "$PASS3" == "success" ]]; then
+              echo "## Overall result: PASS"
+              echo "All three verification passes completed successfully."
+            else
+              echo "## Overall result: FAIL"
+              echo "At least one verification pass failed or did not run. Review the job logs above."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
