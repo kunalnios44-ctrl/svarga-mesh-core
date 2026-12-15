@@ -1,81 +1,74 @@
 # Svarga Mesh Core
 
-A Go project exploring the local building blocks behind a distributed control plane: durable records, state transitions, lease handling, policy checks, audit records, and a small local daemon.
+**Go · Distributed Systems Foundations · Platform Engineering**
+
+[![CI](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml)
+[![Go](https://img.shields.io/badge/Go-1.26.4-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Dependencies](https://img.shields.io/badge/Go%20dependencies-standard%20library-5B8C5A)](go.mod)
+
+Svarga Mesh Core is an independent Go engineering project exploring local durability, state management, policy evaluation and control-plane building blocks. It is designed as an inspectable codebase: implementation, tests, architecture notes, commit history and CI results are linked so reviewers can evaluate what exists rather than rely on broad claims.
+
+> **Scope:** this repository is not a complete distributed control plane, production consensus database or production-ready Raft implementation. Peer replication, quorum-based commits and a networked cluster are not implemented.
 
 <p align="center">
   <img src="./assets/svarga-mesh-banner.svg" width="100%" alt="Svarga Mesh Core engineering banner">
 </p>
 
 <p align="center">
-  <strong>Go · Distributed Systems Foundations · Local Durability · Control-Plane Primitives</strong>
-</p>
-
-<p align="center">
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml">
-    <img src="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions status">
-  </a>
-  <img src="https://img.shields.io/badge/Go-1.26.4-00ADD8?logo=go&logoColor=white" alt="Go 1.26.4">
-  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License">
-  <img src="https://img.shields.io/badge/Dependencies-Standard_Library-5B8C5A" alt="Go standard library">
-</p>
-
-<p align="center">
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="docs/PROOF_OF_WORK.md">Implementation evidence</a> ·
   <a href="docs/VERIFICATION_LOG.md">Verification log</a> ·
-  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions">Actions</a> ·
+  <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions">CI history</a> ·
   <a href="https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main">Commit history</a>
 </p>
 
----
+## Engineering focus
 
-## What this repository is
+The project focuses on several areas relevant to Go backend, platform and distributed-systems engineering:
 
-Svarga Mesh Core is an engineering project for implementing and testing selected foundations that may be useful in a distributed control-plane system.
+| Area | Implemented behaviour | Evidence |
+|---|---|---|
+| Local durability | Append-only disk WAL, length-prefixed records, CRC32 validation, append sync and incomplete-tail recovery | [WAL source](internal/wal/disk_wal.go) · [WAL tests](internal/wal/disk_wal_test.go) |
+| Consensus foundations | In-memory Raft role, term and vote transitions; stale-term rejection and same-term vote preservation | [Consensus source](internal/consensus/raft_node.go) · [Tests](internal/consensus/raft_node_test.go) |
+| Persistent metadata | JSON metadata storage using temporary-file replacement | [Metadata source](internal/consensus/meta_store.go) · [Tests](internal/consensus/meta_store_test.go) |
+| State machine | Explicit state transitions and deterministic event replay | [Source](internal/statemachine/fsm.go) · [Tests](internal/statemachine/fsm_test.go) |
+| Fencing | Mutex-protected monotonic epoch checks within one process | [Source](internal/fencing/epoch.go) · [Tests](internal/fencing/epoch_test.go) |
+| Lease lifecycle | Admission, activation, expiry, revocation and failure transitions | [Source](internal/lease/lease.go) · [Tests](internal/lease/lease_test.go) |
+| Policy evaluation | Workload allowlists, digest-format checks, TTL bounds, egress allowlists and ephemeral local capability tokens | [Source](internal/policy/engine.go) · [Tests](internal/policy/engine_test.go) |
+| Audit records | In-memory SHA-256-linked records, integrity verification and synchronized access | [Source](internal/audit/log.go) · [Tests](internal/audit/log_test.go) |
+| Local coordination | In-process policy, lease and audit workflow | [Source](internal/controlplane/coordinator.go) · [Tests](internal/controlplane/coordinator_test.go) |
+| HTTP daemon and CLI | Local health/version endpoints, graceful shutdown, and CLI help/version/status output | [Daemon](cmd/svargad/) · [CLI](cmd/svargactl/) |
 
-The current codebase includes local storage and state primitives, an in-process coordinator, a local command-line program, and a small HTTP daemon. These pieces are useful for exploring durability, state safety, policy decisions, and testable component boundaries.
-
-**This is not a complete distributed system or a production-ready Raft implementation.** In particular, the repository does not yet implement peer replication, quorum-based commits, or a networked cluster control plane. The implementation status and limits are documented below rather than implied by the project name.
-
-## Current capabilities
-
-| Component | What the current implementation does |
-|---|---|
-| Disk WAL | Writes length-prefixed records, checks CRC32 integrity, syncs appends, and recovers from an incomplete final record. |
-| Consensus state | Models in-memory Raft role, term, and vote transitions, including stale-term rejection and same-term vote preservation. |
-| Consensus metadata | Stores metadata using JSON and temporary-file replacement. |
-| State machine | Applies explicit state transitions and supports deterministic event replay. |
-| Fencing guard | Uses a mutex-protected monotonic epoch to reject stale epochs inside the local process. |
-| Lease lifecycle | Models admission, activation, expiry, revocation, and failure transitions. |
-| Policy engine | Checks workload allowlists, SHA-256 digest format, TTL bounds, and permitted egress targets; issues an ephemeral local capability token after a successful evaluation. |
-| Audit chain | Maintains synchronized, in-memory SHA-256-linked records and verifies record integrity. |
-| Local coordinator | Runs policy, lease, and audit steps together in one process. |
-| Daemon | Serves local HTTP health and version endpoints and supports signal-aware shutdown. |
-| CLI | Provides local help, version, and status output. The status command explicitly reports that it is not connected to a running control plane. |
-
-See [Proof of Work](docs/PROOF_OF_WORK.md) for links to the implementation and tests for each area.
+The implementation index in [Proof of Work](docs/PROOF_OF_WORK.md) links the relevant source files and tests.
 
 ## Architecture
 
 <p align="center">
-  <img src="./assets/svarga-mesh-architecture.svg" width="100%" alt="Svarga Mesh Core current component architecture">
+  <img src="./assets/svarga-mesh-architecture.svg" width="100%" alt="Svarga Mesh Core component architecture">
 </p>
 
-The diagram describes package boundaries, not a fully connected runtime. The CLI does not currently manage the daemon through an API. The coordinator is exercised in-process through package tests and is not served by the daemon.
+The architecture diagram represents package boundaries, not a fully integrated runtime:
 
-More detail: [Architecture notes](docs/ARCHITECTURE.md).
+- The coordinator is exercised in-process through package tests; the daemon does not expose it as an API.
+- The CLI does not currently manage or query the daemon.
+- The WAL is a local storage primitive, not a replicated Raft log.
+- Consensus role/term/vote state is in memory; the metadata store is separate and is not yet integrated with those transitions.
+- The fencing guard protects state inside one process; it is not a distributed lock.
+- The audit chain is in memory and is not externally anchored.
 
-## Run locally
+See [Architecture Notes](docs/ARCHITECTURE.md) for package responsibilities, invariants and planned delivery stages.
+
+## Run and verify locally
 
 ### Requirements
 
-- Go 1.26.4
+- Go 1.26.4 (as declared in [go.mod](go.mod))
 - Git
-- A supported Go development environment
 
-The project has been developed using Go in an Android Termux environment. The repository's Go module currently declares no third-party module dependencies.
+The module currently declares no third-party Go dependencies.
 
-### Get the source and run checks
+### Clone and run checks
 
 ```sh
 git clone https://github.com/kunalnios44-ctrl/svarga-mesh-core.git
@@ -87,32 +80,28 @@ go vet ./...
 go build ./...
 ```
 
-To check formatting without modifying files:
+Check formatting without changing files:
 
 ```sh
 gofmt -l $(git ls-files -- '*.go')
 ```
 
-The CI workflow performs its own tracked-file formatting check and fails if any Go source file needs formatting.
-
-### Run the local daemon
-
-Build and start the daemon:
+### Run the daemon
 
 ```sh
 go run ./cmd/svargad
 ```
 
-In another terminal, check its local endpoints:
+In another terminal:
 
 ```sh
 curl http://127.0.0.1:8080/healthz
 curl http://127.0.0.1:8080/version
 ```
 
-The daemon's health endpoint reports local process health only. It does not report peer connectivity, cluster health, quorum, or application readiness.
+These endpoints report local process health and version only. They do not report cluster quorum, peer connectivity or application readiness.
 
-The CLI can be built and inspected with:
+### Run the CLI
 
 ```sh
 go run ./cmd/svargactl help
@@ -120,67 +109,62 @@ go run ./cmd/svargactl version
 go run ./cmd/svargactl status
 ```
 
-The status command is informational; it does not query or control the daemon.
+The status command is informational and explicitly reports that it is not connected to a running control plane.
 
-## Automated verification
+## Continuous integration
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs three verification jobs on pushes and pull requests targeting `main`:
+The [CI workflow](.github/workflows/ci.yml) runs on pushes and pull requests targeting `main`, as well as manual dispatch and version tags.
 
-1. **Functional tests and race detection** — `go test -count=1 ./...` and `go test -race -count=1 ./...`.
-2. **Formatting and static analysis** — tracked Go source formatting check and `go vet ./...`.
-3. **Build and resource measurement** — `go build ./...`, test-suite execution and peak-RAM measurement, followed by upload of a resource report.
+| Job | Verification |
+|---|---|
+| Functional tests and race detection | `go test -count=1 ./...` and `go test -race -count=1 ./...` |
+| Formatting and static analysis | Tracked Go-file `gofmt` check and `go vet ./...` |
+| Build and resource measurement | `go build ./...`, test execution timing/peak-RAM measurement and resource-report artifact upload |
+| Container build and publish | After the three verification jobs pass, builds and publishes a multi-platform image for eligible pushes to `main` and version tags |
 
-For eligible pushes to `main` and version tags, a fourth job builds and publishes the daemon container image after all three verification jobs succeed. The image build targets `linux/amd64` and `linux/arm64`.
+### Verified CI evidence
 
-### Latest verified workflow run
+The following run was checked against the exact commit recorded in the repository's README before this update:
 
 <details>
-<summary>Run #49477959071 — 15 December 2026</summary>
+<summary>15 December 2026 · commit 5ca8fe40 · CI run #49477959071</summary>
 
 - Branch: `main`
-- Revision: `5ca8fe40f5d9a177d467eb4c40f7e1c69053ea33`
-- Workflow: **CI**
-- Overall result: **Success**
-- Functional tests and race detection: **Success**
-- Formatting and static analysis: **Success**
-- Build and resource measurement/report upload: **Success**
-- Multi-platform container build and GHCR publish: **Success**
+- Commit: `5ca8fe40f5d9a177d467eb4c40f7e1c69053ea33`
+- CI run #49477959071: **completed — success**
+- Functional tests and race detection: **success**
+- Formatting and static analysis: **success**
+- Build and resource measurement/report upload: **success**
 
-[Open the exact GitHub Actions run](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477959071).
+The separate Static Verification run #49477958937 for the same commit also completed successfully.
 
-This verification applies only to the revision shown above. A later commit needs its own successful workflow run before that newer revision can be described as verified. The resource report is a run-specific artifact; its measurements are not presented here as permanent performance claims.
+[Open CI run #49477959071](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477959071) · [Open Static Verification run #49477958937](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477958937)
+
+This evidence applies to commit `5ca8fe40...` only. It does not certify a later revision until that revision has its own successful run. Performance measurements are available in the run-specific artifact and are not generalized into permanent benchmark claims.
 
 </details>
 
 ## Container image
 
-The workflow publishes the daemon image to GitHub Container Registry after the three verification jobs pass.
+After the required verification jobs pass on an eligible push, the workflow builds and publishes the daemon image to GitHub Container Registry for `linux/amd64` and `linux/arm64`.
 
 ```sh
 docker pull ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
 docker run --rm -p 8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
 ```
 
-Then, from the host:
+Then query the local daemon endpoints shown above.
 
-```sh
-curl http://127.0.0.1:8080/healthz
-curl http://127.0.0.1:8080/version
-```
+The container packages the current daemon; it does not add peer replication, distributed consensus or a cluster management API. [View published packages](https://github.com/users/kunalnios44-ctrl/packages?repo_name=svarga-mesh-core).
 
-The image contains the current `svargad` daemon. It does not add peer replication, a cluster API, or distributed consensus capabilities.
-
-[View published packages](https://github.com/users/kunalnios44-ctrl/packages?repo_name=svarga-mesh-core).
-
-## Repository layout
+## Repository structure
 
 ```text
 svarga-mesh-core/
 ├── .github/workflows/ci.yml
 ├── assets/
 │   ├── svarga-mesh-banner.svg
-│   ├── svarga-mesh-architecture.svg
-│   └── svarga-mesh-core-tests-1.gif
+│   └── svarga-mesh-architecture.svg
 ├── cmd/
 │   ├── svargactl/
 │   └── svargad/
@@ -203,46 +187,37 @@ svarga-mesh-core/
 └── go.mod
 ```
 
-## Current limitations
+## Remaining engineering work
 
-The following work remains before this could be considered a distributed control-plane implementation:
+The following capabilities are not implemented yet and are required before describing this as a distributed control-plane system:
 
-- Peer-to-peer RPC, authenticated peer identity, and protocol validation.
-- Raft `RequestVote` and `AppendEntries` handling.
-- Election timers, heartbeats, leader changes, and quorum accounting.
-- Replicated log, quorum commit, and state-machine integration.
+- Peer-to-peer RPC, authenticated peer identity and protocol validation.
+- Raft `RequestVote` and `AppendEntries` request handling.
+- Election timers, heartbeats, leader changes and quorum accounting.
+- Replicated log, quorum commit and committed state-machine application.
 - Persistent consensus term/vote integration and crash-safe recovery.
-- Snapshot creation, restore, log compaction, and membership changes.
-- Multi-node partition, crash, and recovery tests.
+- Snapshot creation, restore, log compaction and membership changes.
+- Multi-node partition, crash and recovery tests.
 - Resource-side distributed fencing and production operational controls.
 
-There are also important local boundaries: the audit chain is in memory, the coordinator is an in-process workflow, the fencing guard is not a distributed lock, and daemon health is not cluster health.
+This is an active engineering project, not a production consensus database. Do not use it as the sole authority for critical writes.
 
-**Do not use this repository as a production consensus database or as the sole authority for critical writes.** Any future production use would require the missing distributed-safety work, operational hardening, and independent review.
+## Development environment and authorship
 
-## Development and contribution notes
+This project has been developed independently, with the development workflow using Go on an Android device through Termux. The repository's source code, tests, commits and CI logs are the evidence reviewers should use to assess the work.
 
-Changes should remain reviewable and backed by source-level tests. For implementation details, start with the relevant package and its tests, then consult the architecture and proof-of-work documents.
+AI assistance has been used in parts of planning, code review, debugging and documentation. This is disclosed openly. AI-assisted text is not implementation evidence and does not mean an AI independently executed commands on the development device or ran checks that are not recorded in the repository.
 
-- [Source code](https://github.com/kunalnios44-ctrl/svarga-mesh-core)
-- [Commit history](https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main)
-- [CI history](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
-- [MIT License](LICENSE)
+## About
 
-## AI assistance disclosure
+**Kunal Kashyap**  
+Go · Backend Engineering · Distributed Systems Foundations · Platform Engineering
 
-AI assistance has been used during parts of planning, code review, debugging, and documentation. This is disclosed openly. The repository's source code, tests, commit history, and CI logs are the evidence for implementation and verification; AI-assisted text is not implementation evidence.
+- GitHub: [kunalnios44-ctrl](https://github.com/kunalnios44-ctrl)
+- Email: [kunalnios44@gmail.com](mailto:kunalnios44@gmail.com)
 
-This disclosure does not mean an AI system independently performed development work on the device or ran checks that are not shown in the repository.
-
-## Contact
-
-- **Email:** [kunalnios44@gmail.com](mailto:kunalnios44@gmail.com)
-- **GitHub:** [kunalnios44-ctrl](https://github.com/kunalnios44-ctrl)
+[Source repository](https://github.com/kunalnios44-ctrl/svarga-mesh-core) · [Commit history](https://github.com/kunalnios44-ctrl/svarga-mesh-core/commits/main) · [GitHub Actions](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions)
 
 ---
 
-<p align="center">
-  <strong>Kunal Kashyap</strong><br>
-  Go · Distributed Systems Foundations · Cloud Infrastructure
-</p>
+<p align="center"><strong>Inspectable implementation. Explicit boundaries. Verifiable engineering evidence.</strong></p>
