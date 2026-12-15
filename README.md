@@ -70,7 +70,7 @@ The module currently declares no third-party Go dependencies.
 
 ### Clone and run checks
 
-```sh
+~~~sh
 git clone https://github.com/kunalnios44-ctrl/svarga-mesh-core.git
 cd svarga-mesh-core
 
@@ -78,36 +78,44 @@ go test -count=1 ./...
 go test -race -count=1 ./...
 go vet ./...
 go build ./...
-```
+~~~
 
 Check formatting without changing files:
 
-```sh
+~~~sh
 gofmt -l $(git ls-files -- '*.go')
-```
+~~~
+
+To format the two files currently reported by CI, run:
+
+~~~sh
+gofmt -w internal/consensus/raft_rpc.go internal/consensus/raft_rpc_test.go
+~~~
+
+This command is a documented remediation only; those source files have not been changed as part of this README update.
 
 ### Run the daemon
 
-```sh
+~~~sh
 go run ./cmd/svargad
-```
+~~~
 
 In another terminal:
 
-```sh
+~~~sh
 curl http://127.0.0.1:8080/healthz
 curl http://127.0.0.1:8080/version
-```
+~~~
 
 These endpoints report local process health and version only. They do not report cluster quorum, peer connectivity or application readiness.
 
 ### Run the CLI
 
-```sh
+~~~sh
 go run ./cmd/svargactl help
 go run ./cmd/svargactl version
 go run ./cmd/svargactl status
-```
+~~~
 
 The status command is informational and explicitly reports that it is not connected to a running control plane.
 
@@ -122,36 +130,52 @@ The [CI workflow](.github/workflows/ci.yml) runs on pushes and pull requests tar
 | Build and resource measurement | `go build ./...`, test execution timing/peak-RAM measurement and resource-report artifact upload |
 | Container build and publish | After the three verification jobs pass, builds and publishes a multi-platform image for eligible pushes to `main` and version tags |
 
-### Verified CI evidence
-
-The following run was checked against the exact commit recorded in the repository's README before this update:
+### Latest observed CI status
 
 <details>
-<summary>15 December 2026 · commit 5ca8fe40 · CI run #49477959071</summary>
+<summary>15 December 2026 · commit 64c99646 · CI run #49482831074 — failed</summary>
 
-- Branch: `main`
-- Commit: `5ca8fe40f5d9a177d467eb4c40f7e1c69053ea33`
-- CI run #49477959071: **completed — success**
-- Functional tests and race detection: **success**
-- Formatting and static analysis: **success**
-- Build and resource measurement/report upload: **success**
+The latest checked push run for the current README commit did **not** pass all CI jobs.
 
-The separate Static Verification run #49477958937 for the same commit also completed successfully.
+| Job / step | Observed result |
+|---|---|
+| Functional tests and race detection | **Success** |
+| Build and resource measurement/report upload | **Success** |
+| Formatting and static analysis | **Failure** |
+| `gofmt` check | **Failure** |
+| `go vet` | Skipped because the formatting step failed |
+| Container build and GHCR publish | Skipped because required jobs did not all pass |
+| Separate Static Verification run #49482831086 | **Failure** |
 
-[Open CI run #49477959071](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477959071) · [Open Static Verification run #49477958937](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477958937)
+The CI log identifies these Go files as requiring formatting:
 
-This evidence applies to commit `5ca8fe40...` only. It does not certify a later revision until that revision has its own successful run. Performance measurements are available in the run-specific artifact and are not generalized into permanent benchmark claims.
+- `internal/consensus/raft_rpc.go`
+- `internal/consensus/raft_rpc_test.go`
+
+The formatting failure prevents the static-analysis job from reaching `go vet`. The functional tests and build/resource job passed, but that does not make the overall workflow green.
+
+- [Open CI run #49482831074](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49482831074)
+- [Open Static Verification run #49482831086](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49482831086)
+
+**Next verification gate:** format the two named Go files, then rerun the full CI workflow. Only a successful run for the resulting commit should be described as green. No source-code fix or CI rerun is claimed by this README-only change.
 
 </details>
+
+### Previous successful checkpoint
+
+The earlier commit `5ca8fe40f5d9a177d467eb4c40f7e1c69053ea33` had a successful CI run (#49477959071) and Static Verification run (#49477958937). That success applies to that earlier revision only; it does not override the failed checks on the newer commit.
+
+- [Earlier successful CI run #49477959071](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477959071)
+- [Earlier successful Static Verification run #49477958937](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477958937)
 
 ## Container image
 
 After the required verification jobs pass on an eligible push, the workflow builds and publishes the daemon image to GitHub Container Registry for `linux/amd64` and `linux/arm64`.
 
-```sh
+~~~sh
 docker pull ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
 docker run --rm -p 8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
-```
+~~~
 
 Then query the local daemon endpoints shown above.
 
@@ -159,7 +183,7 @@ The container packages the current daemon; it does not add peer replication, dis
 
 ## Repository structure
 
-```text
+~~~text
 svarga-mesh-core/
 ├── .github/workflows/ci.yml
 ├── assets/
@@ -185,7 +209,7 @@ svarga-mesh-core/
 ├── Dockerfile
 ├── LICENSE
 └── go.mod
-```
+~~~
 
 ## Remaining engineering work
 
