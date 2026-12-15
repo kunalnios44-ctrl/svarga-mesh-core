@@ -2,6 +2,7 @@ package consensus
 
 import (
 	"errors"
+	"os"
 	"sync"
 )
 
@@ -16,15 +17,44 @@ const (
 )
 
 type RaftNode struct {
-	mu       sync.RWMutex
-	id       string
-	role     Role
-	term     uint64
-	votedFor string
+	mu          sync.RWMutex
+	id          string
+	role        Role
+	term        uint64
+	votedFor    string
+	meta        *MetaStore
+	log         []LogEntry
+	commitIndex uint64
 }
 
 func NewRaftNode(id string) *RaftNode {
 	return &RaftNode{id: id, role: Follower}
+}
+
+// NewRaftNodeWithMetaStore restores the durable term and vote before serving RPCs.
+// The replicated log remains in-memory until a durable log store is integrated.
+func NewRaftNodeWithMetaStore(id string, store *MetaStore) (*RaftNode, error) {
+	if id == "" || store == nil {
+		return nil, ErrInvalidRaftState
+	}
+	n := &RaftNode{id: id, role: Follower, meta: store}
+	meta, err := store.Load()
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		return n, nil
+	}
+	n.term = meta.CurrentTerm
+	n.votedFor = meta.VotedFor
+	return n, nil
+}
+
+func (n *RaftNode) persistLocked(term uint64, vote string) error {
+	if n.meta == nil {
+		return nil
+	}
+	return n.meta.Save(Metadata{CurrentTerm: term, VotedFor: vote})
 }
 
 func (n *RaftNode) ID() string {
@@ -80,10 +110,15 @@ func (n *RaftNode) BecomeFollower(term uint64) error {
 		return ErrInvalidRaftState
 	}
 
+	vote := n.votedFor
 	if term > n.term {
-		n.term = term
-		n.votedFor = ""
+		vote = ""
 	}
+	if err := n.persistLocked(term, vote); err != nil {
+		return err
+	}
+	n.term = term
+	n.votedFor = vote
 	n.role = Follower
 	return nil
 }
