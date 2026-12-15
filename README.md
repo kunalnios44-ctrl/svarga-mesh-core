@@ -130,23 +130,25 @@ The [GitHub Actions workflow](.github/workflows/ci.yml) runs three verification 
 2. **Formatting and static analysis** — tracked Go source formatting check and `go vet ./...`.
 3. **Build and resource measurement** — `go build ./...`, test-suite execution and peak-RAM measurement, followed by upload of a resource report.
 
-For eligible pushes to `main` and version tags, a fourth job builds and publishes the daemon container image after all three verification jobs succeed.
+For eligible pushes to `main` and version tags, a fourth job builds and publishes the daemon container image after all three verification jobs succeed. The image build targets `linux/amd64` and `linux/arm64`.
 
 ### Latest verified workflow run
 
 <details>
-<summary>Run #48946923948 — 12 December 2026</summary>
+<summary>Run #49477959071 — 15 December 2026</summary>
 
-- Revision: `e21f16cd6c1ee78cf3c9ecbc1dd804dfa9d1032d`
+- Branch: `main`
+- Revision: `5ca8fe40f5d9a177d467eb4c40f7e1c69053ea33`
+- Workflow: **CI**
 - Overall result: **Success**
 - Functional tests and race detection: **Success**
 - Formatting and static analysis: **Success**
 - Build and resource measurement/report upload: **Success**
 - Multi-platform container build and GHCR publish: **Success**
 
-[Open the exact GitHub Actions run](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/48946923948).
+[Open the exact GitHub Actions run](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477959071).
 
-This result applies to the revision shown above. A later commit needs its own successful run before that newer revision can be described as verified. The resource report is available as a workflow artifact; its measurements are not presented here as permanent performance claims.
+This verification applies only to the revision shown above. A later commit needs its own successful workflow run before that newer revision can be described as verified. The resource report is a run-specific artifact; its measurements are not presented here as permanent performance claims.
 
 </details>
 
