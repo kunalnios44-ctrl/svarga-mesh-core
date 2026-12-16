@@ -68,3 +68,55 @@ func TestCoordinatorLifecycleAndAuditChain(t *testing.T) {
 		t.Fatalf("expected audit chain to be valid, got %v", err)
 	}
 }
+
+
+func TestCoordinatorConcurrentAdmissionsAndTransitions(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	validDigest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	pol := &policy.Engine{
+		MaxTTL:          time.Hour,
+		AllowedWorkload: map[string]bool{"worker": true},
+		AllowedEgress:   map[string]bool{"artifacts.internal:443": true},
+	}
+	coord := NewCoordinator(pol, &audit.Log{})
+
+	const count = 32
+	var wg sync.WaitGroup
+	errs := make(chan error, count)
+	for i := 0; i < count; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			id := fmt.Sprintf("lease-%d", i)
+			_, _, err := coord.Admit(policy.Request{
+				LeaseID:        id,
+				WorkloadID:     "worker",
+				ArtifactDigest: validDigest,
+				TTL:            30 * time.Minute,
+				EgressTargets:  []string{"artifacts.internal:443"},
+			}, now)
+			if err != nil {
+				errs <- err
+				return
+			}
+			if err := coord.Activate(id, now.Add(time.Second)); err != nil {
+				errs <- err
+				return
+			}
+			if err := coord.Revoke(id, now.Add(2*time.Second)); err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("concurrent coordinator operation failed: %v", err)
+	}
+	if got := coord.Audit.Len(); got != count*3 {
+		t.Fatalf("audit record count = %d, want %d", got, count*3)
+	}
+	if err := coord.VerifyAudit(); err != nil {
+		t.Fatalf("audit chain invalid after concurrent operations: %v", err)
+	}
+}
