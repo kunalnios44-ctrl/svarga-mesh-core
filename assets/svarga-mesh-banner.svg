@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420" role="img" aria-labelledby="title desc">
+<title id="title">Svarga Mesh Core</title><desc id="desc">Go engineering project exploring local durability, coordination and consensus foundations.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071827"/><stop offset="1" stop-color="#142c42"/></linearGradient><linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#35d0bd"/><stop offset="1" stop-color="#62a7ff"/></linearGradient><pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#9bc4dc" stroke-opacity=".09"/></pattern></defs>
+<rect width="1600" height="420" rx="26" fill="url(#bg)"/><rect width="1600" height="420" rx="26" fill="url(#grid)"/>
+<g fill="none" stroke="url(#accent)" stroke-width="3" opacity=".8"><path d="M1080 85h120v90h120M1080 175h120v70h120M1080 265h120v-20h120"/><circle cx="1080" cy="85" r="8" fill="#35d0bd"/><circle cx="1080" cy="175" r="8" fill="#35d0bd"/><circle cx="1080" cy="265" r="8" fill="#35d0bd"/><circle cx="1320" cy="175" r="8" fill="#62a7ff"/><circle cx="1320" cy="245" r="8" fill="#62a7ff"/></g>
+<g fill="#102c40" stroke="#3ec9bd" stroke-width="2"><rect x="1198" y="62" width="225" height="48" rx="12"/><rect x="1198" y="151" width="225" height="48" rx="12"/><rect x="1198" y="221" width="225" height="48" rx="12"/></g>
+<g fill="#d9f5f2" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="600"><text x="1310" y="92" text-anchor="middle">CONSENSUS STATE</text><text x="1310" y="181" text-anchor="middle">COORDINATION</text><text x="1310" y="251" text-anchor="middle">LOCAL DURABILITY</text></g>
+<text x="110" y="145" fill="#f2fbff" font-family="Inter,Arial,sans-serif" font-size="58" font-weight="750" letter-spacing="1">SVARGA MESH CORE</text>
+<rect x="112" y="174" width="430" height="5" rx="3" fill="url(#accent)"/>
+<text x="112" y="225" fill="#b9d4e3" font-family="Inter,Arial,sans-serif" font-size="25">Go · Distributed Systems Foundations</text>
+<text x="112" y="270" fill="#8eacbf" font-family="Inter,Arial,sans-serif" font-size="18">Inspectable implementation. Explicit boundaries. Verifiable engineering.</text>
+<g fill="#6edbd0" font-family="monospace" font-size="15"><text x="112" y="345">WAL</text><text x="190" y="345">/</text><text x="214" y="345">LEASES</text><text x="316" y="345">/</text><text x="340" y="345">POLICY</text><text x="430" y="345">/</text><text x="454" y="345">AUDIT</text></g>
+</svg>
