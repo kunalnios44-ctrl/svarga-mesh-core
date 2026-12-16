@@ -86,79 +86,6 @@ Check formatting without changing files:
 gofmt -l $(git ls-files -- '*.go')
 ~~~
 
-To format the two files currently reported by CI, run:
-
-~~~sh
-gofmt -w internal/consensus/raft_rpc.go internal/consensus/raft_rpc_test.go
-~~~
-
-This command is a documented remediation only; those source files have not been changed as part of this README update.
-
-### Run the daemon
-
-~~~sh
-go run ./cmd/svargad
-~~~
-
-In another terminal:
-
-~~~sh
-curl http://127.0.0.1:8080/healthz
-curl http://127.0.0.1:8080/version
-~~~
-
-These endpoints report local process health and version only. They do not report cluster quorum, peer connectivity or application readiness.
-
-### Run the CLI
-
-~~~sh
-go run ./cmd/svargactl help
-go run ./cmd/svargactl version
-go run ./cmd/svargactl status
-~~~
-
-The status command is informational and explicitly reports that it is not connected to a running control plane.
-
-## Continuous integration
-
-The [CI workflow](.github/workflows/ci.yml) runs on pushes and pull requests targeting `main`, as well as manual dispatch and version tags.
-
-| Job | Verification |
-|---|---|
-| Functional tests and race detection | `go test -count=1 ./...` and `go test -race -count=1 ./...` |
-| Formatting and static analysis | Tracked Go-file `gofmt` check and `go vet ./...` |
-| Build and resource measurement | `go build ./...`, test execution timing/peak-RAM measurement and resource-report artifact upload |
-| Container build and publish | After the three verification jobs pass, builds and publishes a multi-platform image for eligible pushes to `main` and version tags |
-
-### Latest observed CI status
-
-<details>
-<summary>15 December 2026 · commit 64c99646 · CI run #49482831074 — failed</summary>
-
-The latest checked push run for the current README commit did **not** pass all CI jobs.
-
-| Job / step | Observed result |
-|---|---|
-| Functional tests and race detection | **Success** |
-| Build and resource measurement/report upload | **Success** |
-| Formatting and static analysis | **Failure** |
-| `gofmt` check | **Failure** |
-| `go vet` | Skipped because the formatting step failed |
-| Container build and GHCR publish | Skipped because required jobs did not all pass |
-| Separate Static Verification run #49482831086 | **Failure** |
-
-The CI log identifies these Go files as requiring formatting:
-
-- `internal/consensus/raft_rpc.go`
-- `internal/consensus/raft_rpc_test.go`
-
-The formatting failure prevents the static-analysis job from reaching `go vet`. The functional tests and build/resource job passed, but that does not make the overall workflow green.
-
-- [Open CI run #49482831074](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49482831074)
-- [Open Static Verification run #49482831086](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49482831086)
-
-**Next verification gate:** format the two named Go files, then rerun the full CI workflow. Only a successful run for the resulting commit should be described as green. No source-code fix or CI rerun is claimed by this README-only change.
-
 </details>
 
 ### Previous successful checkpoint
@@ -219,7 +146,7 @@ The following capabilities are not implemented yet and are required before descr
 - Raft `RequestVote` and `AppendEntries` request handling.
 - Election timers, heartbeats, leader changes and quorum accounting.
 - Replicated log, quorum commit and committed state-machine application.
-- Persistent consensus term/vote integration and crash-safe recovery.
+- Persistent consensus term/vote and replicated-log crash recovery.
 - Snapshot creation, restore, log compaction and membership changes.
 - Multi-node partition, crash and recovery tests.
 - Resource-side distributed fencing and production operational controls.
