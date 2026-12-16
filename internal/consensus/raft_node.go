@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"sync"
+
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/wal"
 )
 
 var ErrInvalidRaftState = errors.New("consensus: invalid raft state")
@@ -23,6 +25,7 @@ type RaftNode struct {
 	term        uint64
 	votedFor    string
 	meta        *MetaStore
+	logWAL      *wal.DiskWAL
 	log         []LogEntry
 	commitIndex uint64
 }
@@ -32,7 +35,8 @@ func NewRaftNode(id string) *RaftNode {
 }
 
 // NewRaftNodeWithMetaStore restores the durable term and vote before serving RPCs.
-// The replicated log remains in-memory until a durable log store is integrated.
+// The replicated log remains in-memory unless a WAL is supplied with
+// NewRaftNodeWithStorage.
 func NewRaftNodeWithMetaStore(id string, store *MetaStore) (*RaftNode, error) {
 	if id == "" || store == nil {
 		return nil, ErrInvalidRaftState
@@ -47,6 +51,41 @@ func NewRaftNodeWithMetaStore(id string, store *MetaStore) (*RaftNode, error) {
 	}
 	n.term = meta.CurrentTerm
 	n.votedFor = meta.VotedFor
+	return n, nil
+}
+
+// NewRaftNodeWithStorage restores durable term/vote metadata and the latest
+// complete log snapshot before the node can participate in consensus.
+func NewRaftNodeWithStorage(id string, meta *MetaStore, logWAL *wal.DiskWAL) (*RaftNode, error) {
+	if logWAL == nil {
+		return nil, ErrInvalidRaftState
+	}
+	n, err := NewRaftNodeWithMetaStore(id, meta)
+	if err != nil {
+		return nil, err
+	}
+	n.logWAL = logWAL
+
+	records, err := logWAL.ReadAll()
+	if err != nil {
+		return nil, err
+	}
+	for _, record := range records {
+		var snapshot raftLogSnapshot
+		if err := jsonUnmarshalLogSnapshot(record, &snapshot); err != nil {
+			return nil, err
+		}
+		if snapshot.CommitIndex > uint64(len(snapshot.Entries)) {
+			return nil, ErrInvalidRaftState
+		}
+		for _, entry := range snapshot.Entries {
+			if entry.Term == 0 || entry.Term > n.term {
+				return nil, ErrInvalidRaftState
+			}
+		}
+		n.log = cloneEntries(snapshot.Entries)
+		n.commitIndex = snapshot.CommitIndex
+	}
 	return n, nil
 }
 

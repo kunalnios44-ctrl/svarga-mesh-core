@@ -1,13 +1,56 @@
 package consensus
 
-import "errors"
+import (
+	"encoding/json"
+	"errors"
+
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/wal"
+)
 
 var ErrInvalidRPC = errors.New("consensus: invalid raft rpc")
 
-// LogEntry is one replicated command. The log is currently in-memory only.
+// LogEntry is one replicated command.
 type LogEntry struct {
 	Term uint64 `json:"term"`
 	Data []byte `json:"data"`
+}
+
+type raftLogSnapshot struct {
+	Entries     []LogEntry `json:"entries"`
+	CommitIndex uint64     `json:"commit_index"`
+}
+
+func jsonUnmarshalLogSnapshot(data []byte, snapshot *raftLogSnapshot) error {
+	if err := json.Unmarshal(data, snapshot); err != nil {
+		return ErrInvalidRaftState
+	}
+	if snapshot.Entries == nil {
+		snapshot.Entries = []LogEntry{}
+	}
+	return nil
+}
+
+func cloneEntries(entries []LogEntry) []LogEntry {
+	cloned := make([]LogEntry, len(entries))
+	for i, entry := range entries {
+		cloned[i] = cloneEntry(entry)
+	}
+	return cloned
+}
+
+func (n *RaftNode) persistLogLocked(entries []LogEntry, commitIndex uint64) error {
+	if n.logWAL == nil {
+		return nil
+	}
+	snapshot := raftLogSnapshot{
+		Entries:     cloneEntries(entries),
+		CommitIndex: commitIndex,
+	}
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		return err
+	}
+	return n.logWAL.Append(data)
 }
 
 type RequestVoteArgs struct {
@@ -78,8 +121,9 @@ func (n *RaftNode) RequestVote(args RequestVoteArgs) (RequestVoteReply, error) {
 	return reply, nil
 }
 
-// AppendEntries validates the prefix, reconciles uncommitted conflicts and advances commitIndex.
-// The log itself is not durable yet; WAL integration remains outstanding.
+// AppendEntries validates the prefix, reconciles uncommitted conflicts and
+// advances commitIndex. When configured, the resulting log snapshot is synced
+// to the WAL before the in-memory state is published.
 func (n *RaftNode) AppendEntries(args AppendEntriesArgs) (AppendEntriesReply, error) {
 	if args.LeaderID == "" {
 		return AppendEntriesReply{}, ErrInvalidRPC
@@ -116,31 +160,39 @@ func (n *RaftNode) AppendEntries(args AppendEntriesArgs) (AppendEntriesReply, er
 		reply.ConflictIndex = index
 		return reply, nil
 	}
+
+	nextLog := cloneEntries(n.log)
 	for i, incoming := range args.Entries {
 		index := args.PrevLogIndex + uint64(i) + 1
-		if index <= uint64(len(n.log)) {
-			if n.log[index-1].Term != incoming.Term {
+		if index <= uint64(len(nextLog)) {
+			if nextLog[index-1].Term != incoming.Term {
 				if index <= n.commitIndex {
 					return AppendEntriesReply{}, ErrInvalidRaftState
 				}
-				n.log = n.log[:index-1]
-				n.log = append(n.log, cloneEntry(incoming))
+				nextLog = nextLog[:index-1]
+				nextLog = append(nextLog, cloneEntry(incoming))
 				for _, rest := range args.Entries[i+1:] {
-					n.log = append(n.log, cloneEntry(rest))
+					nextLog = append(nextLog, cloneEntry(rest))
 				}
 				break
 			}
 			continue
 		}
-		n.log = append(n.log, cloneEntry(incoming))
+		nextLog = append(nextLog, cloneEntry(incoming))
 	}
-	lastIndex, _ = n.lastLogLocked()
-	if args.LeaderCommit > n.commitIndex {
-		n.commitIndex = args.LeaderCommit
-		if n.commitIndex > lastIndex {
-			n.commitIndex = lastIndex
+
+	nextCommit := n.commitIndex
+	if args.LeaderCommit > nextCommit {
+		nextCommit = args.LeaderCommit
+		if nextCommit > uint64(len(nextLog)) {
+			nextCommit = uint64(len(nextLog))
 		}
 	}
+	if err := n.persistLogLocked(nextLog, nextCommit); err != nil {
+		return AppendEntriesReply{}, err
+	}
+	n.log = nextLog
+	n.commitIndex = nextCommit
 	reply.Success = true
 	return reply, nil
 }
@@ -161,3 +213,6 @@ func (n *RaftNode) CommitIndex() uint64 {
 	defer n.mu.RUnlock()
 	return n.commitIndex
 }
+
+// Keep the WAL package dependency explicit at this boundary.
+var _ = (*wal.DiskWAL)(nil)

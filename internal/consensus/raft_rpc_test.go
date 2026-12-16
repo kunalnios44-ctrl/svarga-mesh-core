@@ -3,6 +3,8 @@ package consensus
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/wal"
 )
 
 func TestRequestVoteGrantsOnlyOneVotePerTerm(t *testing.T) {
@@ -50,7 +52,7 @@ func TestRequestVotePersistsTermAndVote(t *testing.T) {
 
 func TestAppendEntriesStaleTermAndConflict(t *testing.T) {
 	n := NewRaftNode("follower")
-	_, err := n.AppendEntries(AppendEntriesArgs{Term: 2, LeaderID: "leader", Entries: []LogEntry{{Term: 2}}})
+	_, err := n.AppendEntries(AppendEntriesArgs{Term: 2, LeaderID: "leader", Entries: []LogEntry{{Term: 2, Data: []byte("x")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,5 +96,82 @@ func TestRaftRPCRejectsMissingPeerIdentity(t *testing.T) {
 	}
 	if _, err := n.AppendEntries(AppendEntriesArgs{Term: 1}); err != ErrInvalidRPC {
 		t.Fatalf("expected ErrInvalidRPC, got %v", err)
+	}
+}
+
+func TestRaftLogRecoversFromWALAfterRestart(t *testing.T) {
+	dir := t.TempDir()
+	meta := NewMetaStore(filepath.Join(dir, "meta.json"))
+	walPath := filepath.Join(dir, "raft-log.wal")
+
+	logWAL, err := wal.Open(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	node, err := NewRaftNodeWithStorage("follower", meta, logWAL)
+	if err != nil {
+		_ = logWAL.Close()
+		t.Fatal(err)
+	}
+	reply, err := node.AppendEntries(AppendEntriesArgs{
+		Term: 4, LeaderID: "leader",
+		Entries: []LogEntry{
+			{Term: 4, Data: []byte("command-1")},
+			{Term: 4, Data: []byte("command-2")},
+		},
+		LeaderCommit: 1,
+	})
+	if err != nil || !reply.Success {
+		_ = logWAL.Close()
+		t.Fatalf("AppendEntries failed: %+v %v", reply, err)
+	}
+	if err := logWAL.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopenedWAL, err := wal.Open(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopenedWAL.Close()
+
+	restarted, err := NewRaftNodeWithStorage("follower", meta, reopenedWAL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restarted.Term() != 4 || restarted.LastLogIndex() != 2 || restarted.CommitIndex() != 1 {
+		t.Fatalf("recovered state term=%d last=%d commit=%d, want 4/2/1",
+			restarted.Term(), restarted.LastLogIndex(), restarted.CommitIndex())
+	}
+	if restarted.log[0].Term != 4 || string(restarted.log[0].Data) != "command-1" ||
+		string(restarted.log[1].Data) != "command-2" {
+		t.Fatalf("recovered entries do not match original log: %+v", restarted.log)
+	}
+}
+
+func TestRaftLogWALFailureDoesNotPublishNewLog(t *testing.T) {
+	dir := t.TempDir()
+	meta := NewMetaStore(filepath.Join(dir, "meta.json"))
+	logWAL, err := wal.Open(filepath.Join(dir, "raft-log.wal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := logWAL.Close(); err != nil {
+		t.Fatal(err)
+	}
+	node, err := NewRaftNodeWithStorage("follower", meta, logWAL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = node.AppendEntries(AppendEntriesArgs{
+		Term: 1, LeaderID: "leader",
+		Entries: []LogEntry{{Term: 1, Data: []byte("not-persisted")}},
+	})
+	if err == nil {
+		t.Fatal("expected closed WAL append to fail")
+	}
+	if node.LastLogIndex() != 0 || node.CommitIndex() != 0 {
+		t.Fatalf("log state changed after WAL failure: last=%d commit=%d",
+			node.LastLogIndex(), node.CommitIndex())
 	}
 }
