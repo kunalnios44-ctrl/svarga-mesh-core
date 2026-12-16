@@ -71,7 +71,6 @@ func TestCoordinatorLifecycleAndAuditChain(t *testing.T) {
 	}
 }
 
-
 func TestCoordinatorConcurrentAdmissionsAndTransitions(t *testing.T) {
 	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
 	validDigest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
