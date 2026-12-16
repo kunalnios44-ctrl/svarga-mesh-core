@@ -30,8 +30,8 @@ The project focuses on several areas relevant to Go backend, platform and distri
 | Area | Implemented behaviour | Evidence |
 |---|---|---|
 | Local durability | Append-only disk WAL, length-prefixed records, CRC32 validation, append sync and incomplete-tail recovery | [WAL source](internal/wal/disk_wal.go) · [WAL tests](internal/wal/disk_wal_test.go) |
-| Consensus foundations | In-memory Raft role, term and vote transitions; stale-term rejection and same-term vote preservation | [Consensus source](internal/consensus/raft_node.go) · [Tests](internal/consensus/raft_node_test.go) |
-| Persistent metadata | JSON metadata storage using temporary-file replacement | [Metadata source](internal/consensus/meta_store.go) · [Tests](internal/consensus/meta_store_test.go) |
+| Consensus foundations | Raft state transitions, RequestVote and AppendEntries handlers, in-memory log-prefix/conflict checks and commit-index bookkeeping | [Consensus source](internal/consensus/raft_node.go) · [RPC](internal/consensus/raft_rpc.go) · [Tests](internal/consensus/raft_rpc_test.go) |
+| Persistent metadata | JSON metadata storage using temporary-file replacement, file sync and directory sync | [Metadata source](internal/consensus/meta_store.go) · [Tests](internal/consensus/meta_store_test.go) |
 | State machine | Explicit state transitions and deterministic event replay | [Source](internal/statemachine/fsm.go) · [Tests](internal/statemachine/fsm_test.go) |
 | Fencing | Mutex-protected monotonic epoch checks within one process | [Source](internal/fencing/epoch.go) · [Tests](internal/fencing/epoch_test.go) |
 | Lease lifecycle | Admission, activation, expiry, revocation and failure transitions | [Source](internal/lease/lease.go) · [Tests](internal/lease/lease_test.go) |
@@ -53,7 +53,7 @@ The architecture diagram represents package boundaries, not a fully integrated r
 - The coordinator is exercised in-process through package tests; the daemon does not expose it as an API.
 - The CLI does not currently manage or query the daemon.
 - The WAL is a local storage primitive, not a replicated Raft log.
-- Consensus role/term/vote state is in memory; the metadata store is separate and is not yet integrated with those transitions.
+- Consensus role/term/vote transitions and local RPC handlers exist; term/vote metadata is persisted separately, while the in-memory log is not durable or peer-replicated.
 - The fencing guard protects state inside one process; it is not a distributed lock.
 - The audit chain is in memory and is not externally anchored.
 
@@ -86,14 +86,22 @@ Check formatting without changing files:
 gofmt -l $(git ls-files -- '*.go')
 ~~~
 
-</details>
+## Continuous integration
 
-### Previous successful checkpoint
+The [CI workflow](.github/workflows/ci.yml) runs on pushes and pull requests targeting `main`, as well as manual dispatch and version tags.
 
-The earlier commit `5ca8fe40f5d9a177d467eb4c40f7e1c69053ea33` had a successful CI run (#49477959071) and Static Verification run (#49477958937). That success applies to that earlier revision only; it does not override the failed checks on the newer commit.
+| Job | Verification |
+|---|---|
+| Functional tests and race detection | `go test -count=1 ./...` and `go test -race -count=1 ./...` |
+| Formatting and static analysis | Tracked Go-file `gofmt` check and `go vet ./...` |
+| Build and resource measurement | `go build ./...`, test execution/RAM measurement and resource-report upload |
+| Container build and publish | Multi-platform image build and GHCR publish after the verification jobs pass |
 
-- [Earlier successful CI run #49477959071](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477959071)
-- [Earlier successful Static Verification run #49477958937](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49477958937)
+### Latest verified CI checkpoint
+
+The latest observed successful run before the current source updates was [CI run #49821426484](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/runs/49821426484), for commit `7ab005a4532ee1921461ae63dcce607a6cef0868` on 16 December 2026. All four jobs completed successfully.
+
+That result applies only to the linked commit. The coordinator, metadata-store, asset and documentation changes in later commits require a fresh CI run; this earlier success does not verify those changes.
 
 ## Container image
 
