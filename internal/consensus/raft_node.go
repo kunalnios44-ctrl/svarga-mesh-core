@@ -81,13 +81,19 @@ func (n *RaftNode) VotedFor() string {
 	return n.votedFor
 }
 
-func (n *RaftNode) BecomeCandidate() {
+func (n *RaftNode) BecomeCandidate() error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
-	n.term++
+	nextTerm := n.term + 1
+	if err := n.persistLocked(nextTerm, n.id); err != nil {
+		return err
+	}
+
+	n.term = nextTerm
 	n.role = Candidate
 	n.votedFor = n.id
+	return nil
 }
 
 func (n *RaftNode) BecomeLeader() error {

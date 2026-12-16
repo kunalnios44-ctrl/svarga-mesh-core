@@ -1,6 +1,9 @@
 package consensus
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestNewRaftNode(t *testing.T) {
 	n := NewRaftNode("node-1")
@@ -20,7 +23,9 @@ func TestNewRaftNode(t *testing.T) {
 
 func TestBecomeCandidate(t *testing.T) {
 	n := NewRaftNode("node-1")
-	n.BecomeCandidate()
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatalf("expected candidate transition, got %v", err)
+	}
 	if n.Role() != Candidate {
 		t.Fatalf("expected Candidate, got %v", n.Role())
 	}
@@ -32,12 +37,49 @@ func TestBecomeCandidate(t *testing.T) {
 	}
 }
 
+func TestBecomeCandidatePersistsTermAndSelfVote(t *testing.T) {
+	store := NewMetaStore(filepath.Join(t.TempDir(), "meta.json"))
+	n, err := NewRaftNodeWithMetaStore("node-1", store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatalf("candidate transition failed: %v", err)
+	}
+
+	restarted, err := NewRaftNodeWithMetaStore("node-1", store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restarted.Term() != 1 || restarted.VotedFor() != "node-1" {
+		t.Fatalf("restored term/vote = %d/%q, want 1/%q", restarted.Term(), restarted.VotedFor(), "node-1")
+	}
+}
+
+func TestBecomeCandidateLeavesStateUnchangedWhenPersistenceFails(t *testing.T) {
+	store := NewMetaStore(filepath.Join(t.TempDir(), "missing", "meta.json"))
+	n, err := NewRaftNodeWithMetaStore("node-1", store)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = n.BecomeCandidate()
+	if err == nil {
+		t.Fatal("expected persistence error")
+	}
+	if n.Role() != Follower || n.Term() != 0 || n.VotedFor() != "" {
+		t.Fatalf("state changed after failed persistence: role=%v term=%d vote=%q", n.Role(), n.Term(), n.VotedFor())
+	}
+}
+
 func TestBecomeLeader(t *testing.T) {
 	n := NewRaftNode("node-1")
 	if err := n.BecomeLeader(); err != ErrInvalidRaftState {
 		t.Fatalf("expected ErrInvalidRaftState, got %v", err)
 	}
-	n.BecomeCandidate()
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatal(err)
+	}
 	if err := n.BecomeLeader(); err != nil {
 		t.Fatalf("expected candidate to become leader, got %v", err)
 	}
@@ -48,7 +90,9 @@ func TestBecomeLeader(t *testing.T) {
 
 func TestBecomeFollowerRejectsStaleTerm(t *testing.T) {
 	n := NewRaftNode("node-1")
-	n.BecomeCandidate()
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatal(err)
+	}
 	if err := n.BecomeFollower(0); err != ErrInvalidRaftState {
 		t.Fatalf("expected ErrInvalidRaftState, got %v", err)
 	}
@@ -59,7 +103,9 @@ func TestBecomeFollowerRejectsStaleTerm(t *testing.T) {
 
 func TestBecomeFollowerPreservesVoteInSameTerm(t *testing.T) {
 	n := NewRaftNode("node-1")
-	n.BecomeCandidate()
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatal(err)
+	}
 	if err := n.BecomeFollower(1); err != nil {
 		t.Fatalf("same-term follower transition failed: %v", err)
 	}
@@ -73,7 +119,9 @@ func TestBecomeFollowerPreservesVoteInSameTerm(t *testing.T) {
 
 func TestBecomeFollowerClearsVoteInHigherTerm(t *testing.T) {
 	n := NewRaftNode("node-1")
-	n.BecomeCandidate()
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatal(err)
+	}
 	if err := n.BecomeFollower(2); err != nil {
 		t.Fatalf("higher-term follower transition failed: %v", err)
 	}
@@ -84,11 +132,15 @@ func TestBecomeFollowerClearsVoteInHigherTerm(t *testing.T) {
 
 func TestRepeatedElectionIncrementsTerm(t *testing.T) {
 	n := NewRaftNode("node-1")
-	n.BecomeCandidate()
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatal(err)
+	}
 	if n.Term() != 1 {
 		t.Fatalf("expected term 1, got %d", n.Term())
 	}
-	n.BecomeCandidate()
+	if err := n.BecomeCandidate(); err != nil {
+		t.Fatal(err)
+	}
 	if n.Term() != 2 {
 		t.Fatalf("expected term 2 after new election, got %d", n.Term())
 	}
