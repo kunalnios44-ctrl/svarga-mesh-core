@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/audit"
@@ -10,20 +11,24 @@ import (
 )
 
 type Coordinator struct {
+	mu     sync.Mutex
 	Policy *policy.Engine
 	Audit  *audit.Log
-	Leases map[string]*lease.Lease
+	leases map[string]*lease.Lease
 }
 
 func NewCoordinator(pol *policy.Engine, aud *audit.Log) *Coordinator {
 	return &Coordinator{
 		Policy: pol,
 		Audit:  aud,
-		Leases: make(map[string]*lease.Lease),
+		leases: make(map[string]*lease.Lease),
 	}
 }
 
 func (c *Coordinator) Admit(req policy.Request, now time.Time) (*lease.Lease, policy.Evaluation, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	eval, err := c.Policy.Evaluate(req, now)
 	if err != nil {
 		c.Audit.Append(req.LeaseID, "ADMIT", "DENY:"+eval.Reason, now)
@@ -31,13 +36,16 @@ func (c *Coordinator) Admit(req policy.Request, now time.Time) (*lease.Lease, po
 	}
 
 	l := policy.NewLeaseFromEvaluation(req, eval, now)
-	c.Leases[l.ID] = l
+	c.leases[l.ID] = l
 	c.Audit.Append(l.ID, "ADMIT", "ALLOW", now)
 	return l, eval, nil
 }
 
 func (c *Coordinator) Activate(leaseID string, now time.Time) error {
-	l, ok := c.Leases[leaseID]
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	l, ok := c.leases[leaseID]
 	if !ok {
 		c.Audit.Append(leaseID, "ACTIVATE", "ERR:NOT_FOUND", now)
 		return fmt.Errorf("lease %s not found", leaseID)
@@ -53,7 +61,10 @@ func (c *Coordinator) Activate(leaseID string, now time.Time) error {
 }
 
 func (c *Coordinator) Revoke(leaseID string, now time.Time) error {
-	l, ok := c.Leases[leaseID]
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	l, ok := c.leases[leaseID]
 	if !ok {
 		c.Audit.Append(leaseID, "REVOKE", "ERR:NOT_FOUND", now)
 		return fmt.Errorf("lease %s not found", leaseID)
