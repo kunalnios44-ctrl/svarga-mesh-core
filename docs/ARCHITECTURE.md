@@ -51,7 +51,7 @@ Append-only local record storage. Records use a length/checksum header, CRC32 in
 
 ### internal/consensus
 
-Contains in-memory Raft role/term/vote state transitions and a separate metadata store. The transition helper is not a complete election implementation and is not yet wired to persist its term/vote state. Future protocol work must add RequestVote and AppendEntries validation, election deadlines, heartbeat handling, quorum accounting, commit indexes, and persistent safety rules.
+Contains Raft role/term/vote state transitions, RequestVote and AppendEntries handlers, an in-memory log, commit-index bookkeeping, and a separate metadata store. The handlers validate candidate log freshness, one-vote-per-term, leader terms, log prefixes and conflicting uncommitted suffixes. Term/vote updates are persisted through the metadata store. The log itself is not durable or replicated across network peers; election timers, heartbeats, leader orchestration, quorum-based commit, snapshots, membership changes and transport authentication remain outstanding.
 
 ### internal/statemachine
 
