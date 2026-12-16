@@ -156,11 +156,12 @@ func TestRaftLogWALFailureDoesNotPublishNewLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := logWAL.Close(); err != nil {
-		t.Fatal(err)
-	}
 	node, err := NewRaftNodeWithStorage("follower", meta, logWAL)
 	if err != nil {
+		_ = logWAL.Close()
+		t.Fatal(err)
+	}
+	if err := logWAL.Close(); err != nil {
 		t.Fatal(err)
 	}
 	_, err = node.AppendEntries(AppendEntriesArgs{
