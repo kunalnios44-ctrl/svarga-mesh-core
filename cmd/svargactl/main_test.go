@@ -39,20 +39,32 @@ func TestRunQueriesDaemonEndpoints(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/consensus/status":
-			if r.Method != http.MethodGet { t.Errorf("consensus method = %s", r.Method) }
+			if r.Method != http.MethodGet {
+		t.Errorf("consensus method = %s", r.Method)
+	}
 			_, _ = w.Write([]byte(`{"role":"FOLLOWER"}`))
 		case "/v1/leases":
-			if r.Method != http.MethodGet { t.Errorf("leases method = %s", r.Method) }
+			if r.Method != http.MethodGet {
+		t.Errorf("leases method = %s", r.Method)
+	}
 			_, _ = w.Write([]byte(`{"leases":[],"count":0}`))
 		case "/v1/audit":
-			if r.Method != http.MethodGet { t.Errorf("audit method = %s", r.Method) }
+			if r.Method != http.MethodGet {
+		t.Errorf("audit method = %s", r.Method)
+	}
 			_, _ = w.Write([]byte(`{"records":[],"count":0}`))
 		case "/v1/policy/evaluate":
 			gotPolicy = true
-			if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" { t.Errorf("unexpected policy request: %s %s", r.Method, r.Header.Get("Content-Type")) }
+			if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("unexpected policy request: %s %s", r.Method, r.Header.Get("Content-Type"))
+	}
 			var input map[string]any
-			if err := json.NewDecoder(r.Body).Decode(&input); err != nil { t.Errorf("decode policy request: %v", err) }
-			if input["workload_id"] != "worker" { t.Errorf("policy body = %v", input) }
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		t.Errorf("decode policy request: %v", err)
+	}
+			if input["workload_id"] != "worker" {
+		t.Errorf("policy body = %v", input)
+	}
 			_, _ = w.Write([]byte(`{"decision":"ALLOW"}`))
 		default:
 			http.NotFound(w, r)
@@ -78,7 +90,9 @@ func TestRunQueriesDaemonEndpoints(t *testing.T) {
 	if code := runWithInput([]string{"--server", server.URL, "policy", "evaluate"}, &stdout, &stderr, strings.NewReader(input)); code != 0 {
 		t.Fatalf("policy evaluate failed: %s", stderr.String())
 	}
-	if !gotPolicy { t.Fatal("policy endpoint was not called") }
+	if !gotPolicy {
+		t.Fatal("policy endpoint was not called")
+	}
 }
 
 func TestRunRejectsHTTPErrorAndInvalidServer(t *testing.T) {
