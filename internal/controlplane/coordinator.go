@@ -25,9 +25,26 @@ func NewCoordinator(pol *policy.Engine, aud *audit.Log) *Coordinator {
 	}
 }
 
+func (c *Coordinator) Evaluate(req policy.Request, now time.Time) (policy.Evaluation, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	eval, err := c.Policy.Evaluate(req, now)
+	outcome := string(eval.Decision) + ":" + eval.Reason
+	c.Audit.Append(req.LeaseID, "POLICY_EVALUATE", outcome, now)
+	return eval, err
+}
+
 func (c *Coordinator) Admit(req policy.Request, now time.Time) (*lease.Lease, policy.Evaluation, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if req.LeaseID == "" {
+		return nil, policy.Evaluation{Decision: policy.DecisionDeny, Reason: "INVALID_LEASE_ID"}, fmt.Errorf("lease id is required")
+	}
+	if _, exists := c.leases[req.LeaseID]; exists {
+		c.Audit.Append(req.LeaseID, "ADMIT", "DENY:DUPLICATE_LEASE_ID", now)
+		return nil, policy.Evaluation{Decision: policy.DecisionDeny, Reason: "DUPLICATE_LEASE_ID"}, fmt.Errorf("lease %s already exists", req.LeaseID)
+	}
 
 	eval, err := c.Policy.Evaluate(req, now)
 	if err != nil {
@@ -77,6 +94,22 @@ func (c *Coordinator) Revoke(leaseID string, now time.Time) error {
 
 	c.Audit.Append(leaseID, "REVOKE", "REVOKED", now)
 	return nil
+}
+
+func (c *Coordinator) Leases() []*lease.Lease {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]*lease.Lease, 0, len(c.leases))
+	for _, item := range c.leases {
+		copy := *item
+		copy.AllowedEgress = append([]string(nil), item.AllowedEgress...)
+		out = append(out, &copy)
+	}
+	return out
+}
+
+func (c *Coordinator) AuditRecords() []audit.Record {
+	return c.Audit.Records()
 }
 
 func (c *Coordinator) VerifyAudit() error {

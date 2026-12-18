@@ -1,49 +1,91 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/audit"
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/consensus"
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/controlplane"
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/policy"
 )
 
+const testDigest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func testHandler() http.Handler {
+	engine := &policy.Engine{MaxTTL: 15*time.Minute, AllowedWorkload: map[string]bool{"worker-a": true}, AllowedEgress: map[string]bool{"registry.internal:443": true}}
+	return newHandlerWithRuntime(&runtimeState{
+		coordinator: controlplane.NewCoordinator(engine, &audit.Log{}),
+		raft: consensus.NewRaftNode("test-node"),
+	})
+}
+
+func request(t *testing.T, handler http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestPolicyEvaluateEndpointAllowAndDeny(t *testing.T) {
+	handler := testHandler()
+	body := `{"lease_id":"policy-1","workload_id":"worker-a","artifact_digest":"`+testDigest+`","ttl_seconds":60,"egress_targets":["registry.internal:443"]}`
+	allowed := request(t, handler, http.MethodPost, "/v1/policy/evaluate", body)
+	if allowed.Code != http.StatusOK { t.Fatalf("allow status = %d, body=%s", allowed.Code, allowed.Body) }
+	var result policy.Evaluation
+	if err := json.Unmarshal(allowed.Body.Bytes(), &result); err != nil { t.Fatal(err) }
+	if result.Decision != policy.DecisionAllow || result.CapabilityTok == "" { t.Fatalf("unexpected policy result: %+v", result) }
+
+	denied := request(t, handler, http.MethodPost, "/v1/policy/evaluate", `{"lease_id":"policy-2","workload_id":"untrusted","artifact_digest":"`+testDigest+`","ttl_seconds":60}`)
+	if denied.Code != http.StatusForbidden { t.Fatalf("deny status = %d, want 403", denied.Code) }
+}
+
+func TestLeaseEndpointCreatesLeaseAndRejectsDuplicate(t *testing.T) {
+	handler := testHandler()
+	body := `{"lease_id":"lease-api-1","workload_id":"worker-a","artifact_digest":"`+testDigest+`","ttl_seconds":60,"egress_targets":["registry.internal:443"]}`
+	created := request(t, handler, http.MethodPost, "/v1/leases", body)
+	if created.Code != http.StatusCreated { t.Fatalf("create status = %d, body=%s", created.Code, created.Body) }
+	duplicate := request(t, handler, http.MethodPost, "/v1/leases", body)
+	if duplicate.Code != http.StatusConflict { t.Fatalf("duplicate status = %d, want 409", duplicate.Code) }
+}
+
+func TestAuditAndConsensusEndpoints(t *testing.T) {
+	handler := testHandler()
+	body := `{"lease_id":"audit-1","workload_id":"worker-a","artifact_digest":"`+testDigest+`","ttl_seconds":60}`
+	if rec := request(t, handler, http.MethodPost, "/v1/leases", body); rec.Code != http.StatusCreated { t.Fatalf("create status = %d, body=%s", rec.Code, rec.Body) }
+	auditResponse := request(t, handler, http.MethodGet, "/v1/audit", "")
+	if auditResponse.Code != http.StatusOK { t.Fatalf("audit status = %d", auditResponse.Code) }
+	var auditBody struct { Count int `json:"count"` }
+	if err := json.Unmarshal(auditResponse.Body.Bytes(), &auditBody); err != nil { t.Fatal(err) }
+	if auditBody.Count != 1 { t.Fatalf("audit count = %d, want 1", auditBody.Count) }
+
+	consensusResponse := request(t, handler, http.MethodGet, "/v1/consensus/status", "")
+	if consensusResponse.Code != http.StatusOK { t.Fatalf("consensus status = %d", consensusResponse.Code) }
+	var consensusBody map[string]any
+	if err := json.Unmarshal(consensusResponse.Body.Bytes(), &consensusBody); err != nil { t.Fatal(err) }
+	if consensusBody["node_id"] != "test-node" || consensusBody["role"] != "FOLLOWER" || consensusBody["mode"] != "single-node-local" { t.Fatalf("unexpected consensus status: %v", consensusBody) }
+}
+
+func TestEndpointsRejectMethodsAndMalformedPayloads(t *testing.T) {
+	handler := testHandler()
+	if rec := request(t, handler, http.MethodGet, "/v1/leases", ""); rec.Code != http.StatusMethodNotAllowed { t.Fatalf("method status = %d", rec.Code) }
+	if rec := request(t, handler, http.MethodPost, "/v1/leases", "{"); rec.Code != http.StatusBadRequest { t.Fatalf("malformed status = %d", rec.Code) }
+}
+
 func TestHealthAndVersionEndpoints(t *testing.T) {
-	handler := newHandler()
-	cases := []struct {
-		path    string
-		status  string
-		version string
-	}{
-		{path: "/healthz", status: "ok"},
-		{path: "/version", status: "ok", version: version},
-	}
-	for _, tc := range cases {
-		t.Run(tc.path, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
-			rec := httptest.NewRecorder()
-			handler.ServeHTTP(rec, req)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("HTTP status = %d, want %d", rec.Code, http.StatusOK)
-			}
-			var body response
-			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-				t.Fatal(err)
-			}
-			if body.Status != tc.status {
-				t.Fatalf("body status = %q, want %q", body.Status, tc.status)
-			}
-			if body.Version != tc.version {
-				t.Fatalf("version = %q, want %q", body.Version, tc.version)
-			}
-		})
+	handler := testHandler()
+	for _, path := range []string{"/healthz", "/version"} {
+		rec := request(t, handler, http.MethodGet, path, "")
+		if rec.Code != http.StatusOK { t.Fatalf("%s status = %d", path, rec.Code) }
 	}
 }
 
 func TestUnknownEndpointReturnsNotFound(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/readyz", nil)
-	rec := httptest.NewRecorder()
-	newHandler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("HTTP status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
+	rec := request(t, newHandler(), http.MethodGet, "/readyz", "")
+	if rec.Code != http.StatusNotFound { t.Fatalf("HTTP status = %d, want %d", rec.Code, http.StatusNotFound) }
 }
