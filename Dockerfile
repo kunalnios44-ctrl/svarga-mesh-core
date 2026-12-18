@@ -3,6 +3,7 @@ FROM golang:1.23-alpine AS build
 
 WORKDIR /src
 COPY go.mod ./
+COPY internal ./internal
 COPY cmd/svargad ./cmd/svargad
 
 ARG TARGETOS
