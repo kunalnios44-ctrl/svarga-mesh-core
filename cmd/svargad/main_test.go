@@ -18,7 +18,7 @@ const testDigest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab
 
 func testHandler() http.Handler {
 	engine := &policy.Engine{
-		MaxTTL:         15 * time.Minute,
+		MaxTTL:          15 * time.Minute,
 		AllowedWorkload: map[string]bool{"worker-a": true},
 		AllowedEgress:   map[string]bool{"registry.internal:443": true},
 	}
