@@ -1,0 +1,15 @@
+services:
+  svargad:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/kunalnios44-ctrl/svarga-mesh-core:local
+    container_name: svargad
+    restart: unless-stopped
+    environment:
+      SVARGA_HTTP_ADDR: 0.0.0.0:8080
+      SVARGA_NODE_ID: svargad-compose
+      SVARGA_ALLOWED_WORKLOADS: ${SVARGA_ALLOWED_WORKLOADS:-demo-worker}
+      SVARGA_ALLOWED_EGRESS: ${SVARGA_ALLOWED_EGRESS:-registry.example.com:443}
+    ports:
+      - "${SVARGA_PORT:-8080}:8080"

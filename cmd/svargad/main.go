@@ -159,27 +159,33 @@ func newHandlerWithRuntime(state *runtimeState) http.Handler {
 		writeJSON(w, status, eval)
 	})
 	mux.HandleFunc("/v1/leases", func(w http.ResponseWriter, r *http.Request) {
-		if !method(w, r, http.MethodPost) {
-			return
-		}
-		var input leaseRequest
-		if !decode(w, r, &input) {
-			return
-		}
-		if input.TTLSeconds <= 0 || input.TTLSeconds > 900 {
-			writeJSON(w, http.StatusBadRequest, apiError{Error: "ttl_seconds must be between 1 and 900"})
-			return
-		}
-		item, eval, err := state.coordinator.Admit(input.policyRequest(), time.Now().UTC())
-		if err != nil {
-			status := http.StatusForbidden
-			if eval.Reason == "INVALID_LEASE_ID" || eval.Reason == "DUPLICATE_LEASE_ID" {
-				status = http.StatusConflict
+		switch r.Method {
+		case http.MethodGet:
+			items := state.coordinator.Leases()
+			writeJSON(w, http.StatusOK, map[string]any{"leases": items, "count": len(items)})
+		case http.MethodPost:
+			var input leaseRequest
+			if !decode(w, r, &input) {
+				return
 			}
-			writeJSON(w, status, map[string]any{"evaluation": eval, "error": err.Error()})
-			return
+			if input.TTLSeconds <= 0 || input.TTLSeconds > 900 {
+				writeJSON(w, http.StatusBadRequest, apiError{Error: "ttl_seconds must be between 1 and 900"})
+				return
+			}
+			item, eval, err := state.coordinator.Admit(input.policyRequest(), time.Now().UTC())
+			if err != nil {
+				status := http.StatusForbidden
+				if eval.Reason == "INVALID_LEASE_ID" || eval.Reason == "DUPLICATE_LEASE_ID" {
+					status = http.StatusConflict
+				}
+				writeJSON(w, status, map[string]any{"evaluation": eval, "error": err.Error()})
+				return
+			}
+			writeJSON(w, http.StatusCreated, map[string]any{"lease": item, "evaluation": eval})
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			writeJSON(w, http.StatusMethodNotAllowed, apiError{Error: "method not allowed"})
 		}
-		writeJSON(w, http.StatusCreated, map[string]any{"lease": item, "evaluation": eval})
 	})
 	mux.HandleFunc("/v1/audit", func(w http.ResponseWriter, r *http.Request) {
 		if !method(w, r, http.MethodGet) {
@@ -200,13 +206,9 @@ func newHandlerWithRuntime(state *runtimeState) http.Handler {
 			role = "LEADER"
 		}
 		writeJSON(w, http.StatusOK, consensusResponse{
-			NodeID:       state.raft.ID(),
-			Role:         role,
-			Term:         state.raft.Term(),
-			VotedFor:     state.raft.VotedFor(),
-			LastLogIndex: state.raft.LastLogIndex(),
-			CommitIndex:  state.raft.CommitIndex(),
-			Mode:         "single-node-local",
+			NodeID: state.raft.ID(), Role: role, Term: state.raft.Term(),
+			VotedFor: state.raft.VotedFor(), LastLogIndex: state.raft.LastLogIndex(),
+			CommitIndex: state.raft.CommitIndex(), Mode: "single-node-local",
 		})
 	})
 	return mux

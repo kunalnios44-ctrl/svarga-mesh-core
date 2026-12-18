@@ -3,6 +3,7 @@ package controlplane
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -34,6 +35,20 @@ func (c *Coordinator) Evaluate(req policy.Request, now time.Time) (policy.Evalua
 
 func (c *Coordinator) AuditRecords() []audit.Record {
 	return c.Audit.Records()
+}
+
+func (c *Coordinator) Leases() []*lease.Lease {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	out := make([]*lease.Lease, 0, len(c.leases))
+	for _, item := range c.leases {
+		copy := *item
+		copy.AllowedEgress = append([]string(nil), item.AllowedEgress...)
+		out = append(out, &copy)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
 }
 
 func (c *Coordinator) Admit(req policy.Request, now time.Time) (*lease.Lease, policy.Evaluation, error) {
