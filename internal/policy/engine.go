@@ -67,14 +67,21 @@ func (e *Engine) Evaluate(req Request, now time.Time) (Evaluation, error) {
 
 func generateToken() (string, error) {
 	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil { return "", err }
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
 	return "eph_" + hex.EncodeToString(buf), nil
 }
 
 func NewLeaseFromEvaluation(req Request, eval Evaluation, now time.Time) *lease.Lease {
 	return &lease.Lease{
-		ID: req.LeaseID, WorkloadID: req.WorkloadID, ArtifactDigest: req.ArtifactDigest,
-		Token: eval.CapabilityTok, State: lease.StateAdmitted, AllowedEgress: eval.ApprovedEgress,
-		CreatedAt: now, ExpiresAt: eval.ExpiresAt,
+		ID:             req.LeaseID,
+		WorkloadID:     req.WorkloadID,
+		ArtifactDigest: req.ArtifactDigest,
+		Token:          eval.CapabilityTok,
+		State:          lease.StateAdmitted,
+		AllowedEgress:  eval.ApprovedEgress,
+		CreatedAt:      now,
+		ExpiresAt:      eval.ExpiresAt,
 	}
 }

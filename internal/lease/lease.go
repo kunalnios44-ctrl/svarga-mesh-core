@@ -33,7 +33,9 @@ type Lease struct {
 	ExpiresAt      time.Time `json:"expires_at"`
 }
 
-func (l *Lease) IsExpired(now time.Time) bool { return !now.Before(l.ExpiresAt) }
+func (l *Lease) IsExpired(now time.Time) bool {
+	return !now.Before(l.ExpiresAt)
+}
 
 func (l *Lease) Transition(next State, now time.Time) error {
 	if l.State != StateRevoked && l.State != StateExpired && l.IsExpired(now) && next != StateExpired && next != StateRevoked {
@@ -41,15 +43,18 @@ func (l *Lease) Transition(next State, now time.Time) error {
 		return ErrLeaseExpired
 	}
 	valid := map[State][]State{
-		StatePending: {StateAdmitted, StateFailed},
+		StatePending:  {StateAdmitted, StateFailed},
 		StateAdmitted: {StateActive, StateRevoked, StateExpired, StateFailed},
-		StateActive: {StateExpired, StateRevoked, StateFailed},
-		StateExpired: {},
-		StateRevoked: {},
-		StateFailed: {},
+		StateActive:   {StateExpired, StateRevoked, StateFailed},
+		StateExpired:  {},
+		StateRevoked:  {},
+		StateFailed:   {},
 	}
 	for _, allowed := range valid[l.State] {
-		if allowed == next { l.State = next; return nil }
+		if allowed == next {
+			l.State = next
+			return nil
+		}
 	}
 	return fmt.Errorf("%w: %s -> %s", ErrInvalidTransition, l.State, next)
 }
