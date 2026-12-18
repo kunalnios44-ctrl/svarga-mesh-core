@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -9,6 +10,8 @@ import (
 	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/lease"
 	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/policy"
 )
+
+var ErrDuplicateLease = errors.New("lease ID already exists")
 
 type Coordinator struct {
 	mu     sync.Mutex
@@ -25,9 +28,28 @@ func NewCoordinator(pol *policy.Engine, aud *audit.Log) *Coordinator {
 	}
 }
 
+func (c *Coordinator) Evaluate(req policy.Request, now time.Time) (policy.Evaluation, error) {
+	return c.Policy.Evaluate(req, now)
+}
+
+func (c *Coordinator) AuditRecords() []audit.Record {
+	return c.Audit.Records()
+}
+
 func (c *Coordinator) Admit(req policy.Request, now time.Time) (*lease.Lease, policy.Evaluation, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if req.LeaseID == "" {
+		eval := policy.Evaluation{Decision: policy.DecisionDeny, Reason: "INVALID_LEASE_ID"}
+		c.Audit.Append(req.LeaseID, "ADMIT", "DENY:"+eval.Reason, now)
+		return nil, eval, errors.New("lease ID is required")
+	}
+	if _, exists := c.leases[req.LeaseID]; exists {
+		eval := policy.Evaluation{Decision: policy.DecisionDeny, Reason: "DUPLICATE_LEASE_ID"}
+		c.Audit.Append(req.LeaseID, "ADMIT", "DENY:"+eval.Reason, now)
+		return nil, eval, ErrDuplicateLease
+	}
 
 	eval, err := c.Policy.Evaluate(req, now)
 	if err != nil {

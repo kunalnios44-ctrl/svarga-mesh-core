@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -23,24 +24,18 @@ func TestCoordinatorLifecycleAndAuditChain(t *testing.T) {
 	aud := &audit.Log{}
 	coord := NewCoordinator(pol, aud)
 
-	// 1. Denied request should fail closed and still log DENY in audit chain
 	_, deniedEval, err := coord.Admit(policy.Request{
-		LeaseID:        "lease-denied-1",
-		WorkloadID:     "untrusted-agent",
-		ArtifactDigest: validDigest,
-		TTL:            2 * time.Minute,
+		LeaseID: "lease-denied-1", WorkloadID: "untrusted-agent",
+		ArtifactDigest: validDigest, TTL: 2 * time.Minute,
 	}, now)
 	if err == nil || deniedEval.Decision != policy.DecisionDeny {
 		t.Fatalf("expected DENY for untrusted workload, got eval=%+v err=%v", deniedEval, err)
 	}
 
-	// 2. Valid admission -> ADMITTED
 	l, eval, err := coord.Admit(policy.Request{
-		LeaseID:        "lease-ok-1",
-		WorkloadID:     "platform-worker-eu",
-		ArtifactDigest: validDigest,
-		TTL:            5 * time.Minute,
-		EgressTargets:  []string{"artifacts.eu.internal:443"},
+		LeaseID: "lease-ok-1", WorkloadID: "platform-worker-eu",
+		ArtifactDigest: validDigest, TTL: 5 * time.Minute,
+		EgressTargets: []string{"artifacts.eu.internal:443"},
 	}, now.Add(5*time.Second))
 	if err != nil || eval.Decision != policy.DecisionAllow {
 		t.Fatalf("expected ALLOW for valid request, got eval=%+v err=%v", eval, err)
@@ -48,26 +43,40 @@ func TestCoordinatorLifecycleAndAuditChain(t *testing.T) {
 	if l.State != lease.StateAdmitted {
 		t.Fatalf("expected ADMITTED state, got %s", l.State)
 	}
-
-	// 3. Activate -> ACTIVE
 	if err := coord.Activate("lease-ok-1", now.Add(10*time.Second)); err != nil {
 		t.Fatalf("expected Activate to succeed, got %v", err)
 	}
 	if l.State != lease.StateActive {
 		t.Fatalf("expected ACTIVE state, got %s", l.State)
 	}
-
-	// 4. Revoke -> REVOKED
 	if err := coord.Revoke("lease-ok-1", now.Add(20*time.Second)); err != nil {
 		t.Fatalf("expected Revoke to succeed, got %v", err)
 	}
 	if l.State != lease.StateRevoked {
 		t.Fatalf("expected REVOKED state, got %s", l.State)
 	}
-
-	// 5. Verify hash-chained audit log integrity
 	if err := coord.VerifyAudit(); err != nil {
 		t.Fatalf("expected audit chain to be valid, got %v", err)
+	}
+}
+
+func TestCoordinatorRejectsDuplicateLeaseIDs(t *testing.T) {
+	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	digest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	coord := NewCoordinator(&policy.Engine{
+		MaxTTL: time.Minute, AllowedWorkload: map[string]bool{"worker": true},
+		AllowedEgress: map[string]bool{},
+	}, &audit.Log{})
+	req := policy.Request{LeaseID: "duplicate-1", WorkloadID: "worker", ArtifactDigest: digest, TTL: 30 * time.Second}
+	if _, _, err := coord.Admit(req, now); err != nil {
+		t.Fatalf("first admission failed: %v", err)
+	}
+	_, evaluation, err := coord.Admit(req, now)
+	if !errors.Is(err, ErrDuplicateLease) {
+		t.Fatalf("duplicate error = %v, want %v", err, ErrDuplicateLease)
+	}
+	if evaluation.Reason != "DUPLICATE_LEASE_ID" {
+		t.Fatalf("duplicate reason = %q", evaluation.Reason)
 	}
 }
 
@@ -75,9 +84,8 @@ func TestCoordinatorConcurrentAdmissionsAndTransitions(t *testing.T) {
 	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
 	validDigest := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	pol := &policy.Engine{
-		MaxTTL:          time.Hour,
-		AllowedWorkload: map[string]bool{"worker": true},
-		AllowedEgress:   map[string]bool{"artifacts.internal:443": true},
+		MaxTTL: time.Hour, AllowedWorkload: map[string]bool{"worker": true},
+		AllowedEgress: map[string]bool{"artifacts.internal:443": true},
 	}
 	coord := NewCoordinator(pol, &audit.Log{})
 
@@ -90,11 +98,8 @@ func TestCoordinatorConcurrentAdmissionsAndTransitions(t *testing.T) {
 			defer wg.Done()
 			id := fmt.Sprintf("lease-%d", i)
 			_, _, err := coord.Admit(policy.Request{
-				LeaseID:        id,
-				WorkloadID:     "worker",
-				ArtifactDigest: validDigest,
-				TTL:            30 * time.Minute,
-				EgressTargets:  []string{"artifacts.internal:443"},
+				LeaseID: id, WorkloadID: "worker", ArtifactDigest: validDigest,
+				TTL: 30 * time.Minute, EgressTargets: []string{"artifacts.internal:443"},
 			}, now)
 			if err != nil {
 				errs <- err
