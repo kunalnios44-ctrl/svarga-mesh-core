@@ -19,7 +19,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return runWithInput(args, stdout, stderr, os.Stdin)
 }
 
-func runWithInput(args []string, stdout, stderr, stdin io.Reader) int {
+func runWithInput(args []string, stdout, stderr io.Writer, stdin io.Reader) int {
 	flags := flag.NewFlagSet("svargactl", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	server := flags.String("server", defaultServerURL(), "svargad base URL")

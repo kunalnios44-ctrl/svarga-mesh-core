@@ -18,13 +18,13 @@ const testDigest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab
 
 func testHandler() http.Handler {
 	engine := &policy.Engine{
-		MaxTTL: 15 * time.Minute,
+		MaxTTL:         15 * time.Minute,
 		AllowedWorkload: map[string]bool{"worker-a": true},
-		AllowedEgress: map[string]bool{"registry.internal:443": true},
+		AllowedEgress:   map[string]bool{"registry.internal:443": true},
 	}
 	return newHandlerWithRuntime(&runtimeState{
 		coordinator: controlplane.NewCoordinator(engine, &audit.Log{}),
-		raft: consensus.NewRaftNode("test-node"),
+		raft:        consensus.NewRaftNode("test-node"),
 	})
 }
 
@@ -69,7 +69,7 @@ func TestLeaseEndpointCreateListAndRejectDuplicate(t *testing.T) {
 	}
 	var list struct {
 		Leases []map[string]any `json:"leases"`
-		Count int `json:"count"`
+		Count  int               `json:"count"`
 	}
 	if err := json.Unmarshal(listed.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
@@ -129,8 +129,8 @@ func TestHealthAndVersionEndpoints(t *testing.T) {
 	handler := testHandler()
 	for _, path := range []string{"/healthz", "/version"} {
 		if rec := request(t, handler, http.MethodGet, path, ""); rec.Code != http.StatusOK {
-		t.Fatalf("%s status = %d", path, rec.Code)
-	}
+			t.Fatalf("%s status = %d", path, rec.Code)
+		}
 	}
 }
 
