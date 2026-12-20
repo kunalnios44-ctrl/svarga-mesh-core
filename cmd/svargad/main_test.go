@@ -72,7 +72,7 @@ func TestLeaseEndpointCreateListAndRejectDuplicate(t *testing.T) {
 	}
 	var list struct {
 		Leases []map[string]any `json:"leases"`
-		Count  int               `json:"count"`
+		Count  int              `json:"count"`
 	}
 	if err := json.Unmarshal(listed.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
