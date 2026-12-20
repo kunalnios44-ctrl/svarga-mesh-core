@@ -2,7 +2,10 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -138,5 +141,26 @@ func TestUnknownEndpointReturnsNotFound(t *testing.T) {
 	rec := request(t, newHandler(), http.MethodGet, "/readyz", "")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("HTTP status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestRunHTTPServerReturnsListenFailure(t *testing.T) {
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("reserve test port: %v", err)
+	}
+	defer occupied.Close()
+
+	server := &http.Server{
+		Addr:    occupied.Addr().String(),
+		Handler: http.NewServeMux(),
+	}
+	err = runHTTPServer(context.Background(), server)
+	if err == nil {
+		t.Fatal("runHTTPServer() error = nil, want listen failure for occupied port")
+	}
+	var netErr *net.OpError
+	if !errors.As(err, &netErr) {
+		t.Fatalf("runHTTPServer() error = %T %v, want wrapped *net.OpError", err, err)
 	}
 }
