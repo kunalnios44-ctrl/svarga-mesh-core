@@ -20,7 +20,7 @@ checks = {
         "no authentication or authorization layer" in readme.lower()
     ),
     "README warns against public or untrusted exposure": (
-        "do not publish this API to public or untrusted networks" in readme.lower()
+        "do not publish this api to public or untrusted networks" in readme.lower()
     ),
 }
 
