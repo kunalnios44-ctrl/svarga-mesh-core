@@ -4,9 +4,9 @@
 
 [![CI](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kunalnios44-ctrl/svarga-mesh-core/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/badge/Go-1.23-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
 
-Svarga Mesh Core is a Go control-plane engineering project providing local policy evaluation, lease admission, an in-memory audit chain, and consensus status APIs. It is designed as an inspectable engineering foundation, with implementation boundaries and verification evidence documented explicitly.
+Svarga Mesh Core is proprietary Go control-plane software providing local policy evaluation, lease admission, an in-memory audit chain, and consensus status APIs. It is an inspectable engineering foundation; implementation boundaries and verification evidence are documented explicitly.
 
 ## Quickstart
 
@@ -136,6 +136,8 @@ The published image uses a minimal non-root runtime image. Compose builds from t
 └── LICENSE
 ```
 
-## License
+## Commercial license
 
-MIT. See [LICENSE](LICENSE).
+Svarga Mesh Core is proprietary software. No permission to copy, modify, redistribute, sublicense, or commercially deploy the proprietary materials is granted by public repository access. Commercial use requires a separate written license agreement from the copyright holder. See [LICENSE](LICENSE) for the license terms.
+
+Third-party dependencies and materials remain subject to their own licenses. This notice does not retroactively revoke rights already granted under any prior license for previously distributed versions.
