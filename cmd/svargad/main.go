@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -214,29 +215,54 @@ func newHandlerWithRuntime(state *runtimeState) http.Handler {
 	return mux
 }
 
-func main() {
+func runHTTPServer(ctx context.Context, server *http.Server) error {
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serveErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("HTTP server failed: %w", err)
+		}
+		return nil
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("graceful HTTP shutdown failed: %w", err)
+		}
+		if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("HTTP server stopped unexpectedly: %w", err)
+		}
+		return nil
+	}
+}
+
+func run() error {
 	addr := os.Getenv("SVARGA_HTTP_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
 	}
 	state, err := newRuntime()
 	if err != nil {
-		log.Fatalf("initialize control plane: %v", err)
+		return fmt.Errorf("initialize control plane: %w", err)
 	}
 	server := &http.Server{Addr: addr, Handler: newHandlerWithRuntime(state), ReadHeaderTimeout: 5 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		log.Printf("svargad listening on %s", addr)
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("server failed: %v", err)
-			stop()
-		}
-	}()
-	<-ctx.Done()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("graceful shutdown failed: %v", err)
+
+	log.Printf("starting svargad on %s", addr)
+	return runHTTPServer(ctx, server)
+}
+
+func main() {
+	if err := run(); err != nil {
+		log.Printf("svargad: %v", err)
+		os.Exit(1)
 	}
 }
