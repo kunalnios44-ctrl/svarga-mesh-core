@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -162,5 +164,45 @@ func TestRunHTTPServerReturnsListenFailure(t *testing.T) {
 	var netErr *net.OpError
 	if !errors.As(err, &netErr) {
 		t.Fatalf("runHTTPServer() error = %T %v, want wrapped *net.OpError", err, err)
+	}
+}
+
+
+func TestRuntimePersistsConsensusMetadataAcrossRestart(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("SVARGA_DATA_DIR", dataDir)
+	t.Setenv("SVARGA_NODE_ID", "durable-test-node")
+
+	first, err := newRuntime()
+	if err != nil {
+		t.Fatalf("first runtime: %v", err)
+	}
+	if err := first.raft.BecomeCandidate(); err != nil {
+		t.Fatalf("become candidate: %v", err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatalf("close first runtime: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dataDir, "raft.meta")); err != nil {
+		t.Fatalf("consensus metadata file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "raft.wal")); err != nil {
+		t.Fatalf("consensus WAL file: %v", err)
+	}
+
+	second, err := newRuntime()
+	if err != nil {
+		t.Fatalf("restart runtime: %v", err)
+	}
+	defer second.Close()
+	if got := second.raft.Term(); got != 1 {
+		t.Fatalf("restored term = %d, want 1", got)
+	}
+	if got := second.raft.VotedFor(); got != "durable-test-node" {
+		t.Fatalf("restored vote = %q, want durable-test-node", got)
+	}
+	if got := second.raft.Role(); got != consensus.Follower {
+		t.Fatalf("restored role = %v, want follower after restart", got)
 	}
 }

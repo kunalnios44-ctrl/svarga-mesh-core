@@ -15,6 +15,11 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
 FROM gcr.io/distroless/static-debian12:nonroot
 
 COPY --from=build /out/svargad /svargad
+
+# Persist consensus metadata and WAL as the unprivileged runtime user.
+USER root
+RUN mkdir -p /var/lib/svarga && chown nonroot:nonroot /var/lib/svarga
+USER nonroot
 ENV SVARGA_HTTP_ADDR=0.0.0.0:8080
 EXPOSE 8080
 ENTRYPOINT ["/svargad"]

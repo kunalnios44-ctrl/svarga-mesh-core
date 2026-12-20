@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/consensus"
 	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/controlplane"
 	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/policy"
+	"github.com/kunalnios44-ctrl/svarga-mesh-core/internal/wal"
 )
 
 const version = "0.1.0"
@@ -54,6 +56,14 @@ func (r leaseRequest) policyRequest() policy.Request {
 type runtimeState struct {
 	coordinator *controlplane.Coordinator
 	raft        *consensus.RaftNode
+	closeWAL    func() error
+}
+
+func (s *runtimeState) Close() error {
+	if s == nil || s.closeWAL == nil {
+		return nil
+	}
+	return s.closeWAL()
 }
 
 type consensusResponse struct {
@@ -86,9 +96,27 @@ func newRuntime() (*runtimeState, error) {
 	if nodeID == "" {
 		nodeID = "svargad-local"
 	}
+	dataDir := os.Getenv("SVARGA_DATA_DIR")
+	if dataDir == "" {
+		dataDir = "/var/lib/svarga"
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return nil, fmt.Errorf("create data directory: %w", err)
+	}
+	metaStore := consensus.NewMetaStore(filepath.Join(dataDir, "raft.meta"))
+	logWAL, err := wal.Open(filepath.Join(dataDir, "raft.wal"))
+	if err != nil {
+		return nil, fmt.Errorf("open consensus WAL: %w", err)
+	}
+	raft, err := consensus.NewRaftNodeWithStorage(nodeID, metaStore, logWAL)
+	if err != nil {
+		_ = logWAL.Close()
+		return nil, fmt.Errorf("restore consensus state: %w", err)
+	}
 	return &runtimeState{
 		coordinator: controlplane.NewCoordinator(engine, &audit.Log{}),
-		raft:        consensus.NewRaftNode(nodeID),
+		raft:        raft,
+		closeWAL:    logWAL.Close,
 	}, nil
 }
 
@@ -255,6 +283,11 @@ func run() error {
 	server := &http.Server{Addr: addr, Handler: newHandlerWithRuntime(state), ReadHeaderTimeout: 5 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	defer func() {
+		if err := state.Close(); err != nil {
+			log.Printf("close consensus WAL: %v", err)
+		}
+	}()
 
 	log.Printf("starting svargad on %s", addr)
 	return runHTTPServer(ctx, server)
