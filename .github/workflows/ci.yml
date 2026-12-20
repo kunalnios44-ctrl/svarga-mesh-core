@@ -69,6 +69,9 @@ jobs:
           fi
           echo "All tracked Go files are gofmt-clean."
 
+      - name: Verify container API exposure
+        run: python3 scripts/check-container-exposure.py
+
       - name: Run go vet
         run: go vet ./...
 

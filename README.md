@@ -26,6 +26,10 @@ curl --fail --request POST http://localhost:8080/v1/leases \
 
 The Compose configuration enables the demo workload and egress target shown in the request. Override these defaults with `SVARGA_ALLOWED_WORKLOADS`, `SVARGA_ALLOWED_EGRESS`, and `SVARGA_PORT`.
 
+## Security notice
+
+The HTTP API currently has **no authentication or authorization layer**. Docker Compose publishes the daemon only on the host loopback interface by default; this limits remote network exposure but does not authenticate requests. Do not publish this API to public or untrusted networks until appropriate authentication, authorization, and transport security are implemented. A loopback binding is an exposure mitigation, not a substitute for those controls.
+
 ## API
 
 | Endpoint | Method | Purpose |
@@ -102,10 +106,10 @@ The CI workflow publishes the daemon image to GitHub Container Registry:
 
 ```sh
 docker pull ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
-docker run --rm -p 8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
 ```
 
-The published image uses a minimal non-root runtime image. Compose builds from the repository Dockerfile.
+The published image uses a minimal non-root runtime image. Compose builds from the repository Dockerfile. The API authentication warning above applies to this image as well.
 
 ## Repository layout
 

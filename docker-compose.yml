@@ -12,4 +12,4 @@ services:
       SVARGA_ALLOWED_WORKLOADS: ${SVARGA_ALLOWED_WORKLOADS:-demo-worker}
       SVARGA_ALLOWED_EGRESS: ${SVARGA_ALLOWED_EGRESS:-registry.example.com:443}
     ports:
-      - "${SVARGA_PORT:-8080}:8080"
+      - "127.0.0.1:${SVARGA_PORT:-8080}:8080"
