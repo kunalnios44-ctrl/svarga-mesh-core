@@ -140,7 +140,7 @@ func TestHealthAndVersionEndpoints(t *testing.T) {
 }
 
 func TestUnknownEndpointReturnsNotFound(t *testing.T) {
-	rec := request(t, newHandler(), http.MethodGet, "/readyz", "")
+	rec := request(t, testHandler(), http.MethodGet, "/readyz", "")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("HTTP status = %d, want %d", rec.Code, http.StatusNotFound)
 	}
@@ -166,7 +166,6 @@ func TestRunHTTPServerReturnsListenFailure(t *testing.T) {
 		t.Fatalf("runHTTPServer() error = %T %v, want wrapped *net.OpError", err, err)
 	}
 }
-
 
 func TestRuntimePersistsConsensusMetadataAcrossRestart(t *testing.T) {
 	dataDir := t.TempDir()
