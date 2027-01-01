@@ -138,6 +138,14 @@ Stop it:
 docker compose down
 ```
 
+To run the published image directly instead of using Compose, keep the unauthenticated API bound to host loopback:
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/kunalnios44-ctrl/svarga-mesh-core:latest
+```
+
+Do not change the host binding to `0.0.0.0` or expose this API to an untrusted network.
+
 ## ⇄ HTTP API
 
 | Method | Endpoint | Purpose |

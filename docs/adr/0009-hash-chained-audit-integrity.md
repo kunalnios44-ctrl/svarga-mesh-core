@@ -1,30 +1,30 @@
-# ADR-0009: Hash-Chained Audit Integrity and Verification
+# ADR-0009: Hash-Chained Audit Records and Verification Scope
 
 - Status: Accepted
 - Date: 2026-12-12
 
 ## Context
 
-An audit sequence should make accidental or unauthorized modification detectable. A plain list of events does not reveal whether an earlier entry has been changed or removed. The current audit package links entries with SHA-256 hashes so each entry depends on the preceding chain value.
-
-The current chain is held in memory; it is not a durable or independently anchored audit store.
+An ordinary event list does not reveal whether a retained earlier entry has been changed or reordered. The audit package computes SHA-256 entry hashes that include record fields and the preceding hash. Appends and reads are synchronized, but the current record sequence is held in memory.
 
 ## Decision
 
-Compute each audit entry's integrity value from its defined content and the previous entry's hash. The first entry uses the defined initial chain value. Verification walks the sequence and recomputes the links, reporting a mismatch rather than accepting a broken chain.
+For each record, hash the canonical ordered fields: index, UTC timestamp, lease ID, action, outcome and previous hash. Use the fixed `GENESIS` value for the first record. Verification must check sequential indices, previous-hash linkage and recomputed entry hashes. A mismatch returns an integrity error; never silently accept a broken chain.
 
-Treat the chain as tamper-evidence within the data currently available to the process. Do not claim that it prevents an attacker with control of the process or storage from rewriting the entire chain, and do not claim persistence across restart.
+Describe this as tamper-evidence for the records currently retained by the process. Do not call the chain immutable, durable, signed or independently anchored.
 
 ## Consequences
 
-Mutation or reordering within a retained chain can be detected by verification. Because entries are in memory, process termination loses the current audit history unless another layer persists it. Stronger guarantees would require durable append-only storage, access controls and an externally protected checkpoint or signature.
+Mutation or reordering within the retained sequence is detectable by verification. Process termination loses the in-memory history. An actor able to rewrite all records and recompute all hashes can replace the chain, so stronger audit guarantees require durable append-only storage, restricted write access and an independently protected checkpoint or signature.
+
+The HTTP audit endpoint exposes the current in-memory records; it is not a persistent compliance archive.
 
 ## Alternatives considered
 
-- Unlinked event records were rejected because earlier modifications are not detectable by chain verification.
-- Calling a hash chain immutable was rejected because hashes alone do not prevent a privileged rewrite.
-- Adding signing keys and external anchoring was deferred because key lifecycle and durable storage are not yet present.
+- Unlinked events were rejected because earlier changes would not be detectable through chain verification.
+- Calling a hash chain immutable was rejected because hashes do not prevent a privileged rewrite.
+- Signing and external anchoring were deferred until key management and durable storage are designed.
 
 ## Evidence and revisit
 
-See `internal/audit/log.go` and tests. Revisit when audit events are persisted and chain checkpoints are protected independently of the process.
+Implementation: `internal/audit/log.go`; integration: `internal/controlplane/coordinator.go` and `cmd/svargad/main.go`. Revisit when audit persistence, retention, key custody or external checkpoints are implemented.

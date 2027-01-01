@@ -1,28 +1,35 @@
-# ADR-0010: In-Process Control Plane Coordination
+# ADR-0010: In-Process Control-Plane Coordination
 
 - Status: Accepted
 - Date: 2026-12-12
 
 ## Context
 
-The control plane needs a place to coordinate policy evaluation, lease handling and audit recording. The current coordinator composes these responsibilities inside one process. This keeps the initial service boundary small, but it does not create a distributed coordinator or shared state across daemon instances.
+The service needs to evaluate workload policy, admit and transition leases, and append audit outcomes. The current coordinator composes these operations inside one daemon process and protects its lease map and admission/transition sequences with a mutex. Policy evaluation is also exposed as a direct operation. The coordinator and its backing lease/audit state are not shared across daemon instances.
 
 ## Decision
 
-Keep coordination in the `internal/controlplane` package and make its dependencies explicit. The coordinator is responsible for sequencing the local policy, lease and audit operations exposed by the current implementation. Do not infer cross-process serialization or cluster-wide ownership from this composition.
+Keep the current coordination boundary in `internal/controlplane` with explicit policy and audit dependencies.
 
-Callers must handle returned errors and must not assume that a partially completed sequence has been rolled back unless a transaction or compensation mechanism explicitly guarantees it.
+- Serialize mutations to the local lease map and associated audit append through the coordinator mutex.
+- Reject empty and duplicate lease IDs before creating a lease.
+- Record allow/deny and transition outcomes in the audit chain.
+- Return errors to callers; do not imply that a sequence spanning policy, lease state and audit is a database transaction.
+- Treat the lease map and audit chain as volatile process memory.
+- Do not infer cross-process locking, distributed idempotency, rollback or exactly-once effects.
+
+The HTTP API may expose these local operations, but that does not change their persistence or trust boundary.
 
 ## Consequences
 
-The current control path is straightforward to test without introducing a message broker or remote service. The trade-off is that concurrent requests, process restart and multiple daemon instances require additional design. In particular, coordinator-level synchronization and durable transaction boundaries must be considered before relying on it for concurrent production workloads.
+The local workflow is straightforward to test and does not require a broker or remote coordinator. A process crash loses lease and audit state, and multiple daemon instances can make independent decisions. Partial failures may leave a policy result or audit record without a corresponding durable transaction. Production use requires durable storage, explicit transaction/compensation semantics and shared concurrency control.
 
 ## Alternatives considered
 
-- Introducing a distributed service dependency immediately was rejected as premature for the local-first scope.
-- Hiding policy, lease and audit calls in global state was rejected because it obscures dependencies.
-- Claiming atomic multi-step behavior without transactional support was rejected.
+- Introducing a remote coordinator immediately was rejected as premature for the local-first scope.
+- Hiding dependencies in global state was rejected because it obscures ownership and test setup.
+- Claiming atomic multi-step behavior without a transaction manager was rejected.
 
 ## Evidence and revisit
 
-See `internal/controlplane/coordinator.go`. Revisit when concurrency guarantees, persistence boundaries or multi-instance coordination become requirements.
+Implementation: `internal/controlplane/coordinator.go`; runtime wiring: `cmd/svargad/main.go`. Revisit when durable lease/audit storage, multi-instance coordination or transactional semantics are required.

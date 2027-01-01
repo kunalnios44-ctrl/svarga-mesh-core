@@ -1,30 +1,35 @@
-# ADR-0002: Append-Only Write-Ahead Log (WAL) Design
+# ADR-0002: Append-Only Framed Write-Ahead Log
 
 - Status: Accepted
 - Date: 2026-12-12
 
 ## Context
 
-A local stateful component needs an ordered record stream that can be reopened after process exit. A raw byte stream does not provide enough framing to distinguish complete records from a partial tail after a crash. The current disk WAL uses a fixed-size header containing record length and CRC32, places a bound on record size, serializes access with a mutex and synchronizes appended data.
+A local durable log needs unambiguous record boundaries and a way to detect damaged payloads. A crash can interrupt either header or payload writes. The current WAL uses an eight-byte header: a big-endian 32-bit payload length followed by a big-endian CRC32 checksum. The maximum payload is 64 MiB.
 
 ## Decision
 
-Use an append-only, framed WAL for the current local persistence boundary. Each record is preceded by its encoded length and checksum. Reject records larger than the implementation's configured maximum (currently 64 MiB). Serialize append and read/recovery operations so concurrent callers cannot interleave record framing.
+Use an append-only framed file for local WAL persistence.
 
-An append is considered successful only after the write and requested sync operation complete without error. Callers must propagate failures rather than treating a partially written record as committed.
+- Serialize append, read and close operations with the WAL mutex.
+- Reject payloads above the configured maximum before allocation or write.
+- Encode length and CRC32 before the payload.
+- Treat an append as successful only when the complete write and file `Sync` succeed.
+- Return short-write and filesystem errors to the caller; never acknowledge an incomplete or unsynced append as successful.
+- Open the file with owner-only permissions (0600), subject to the existing file's permissions and platform semantics.
+
+A successful sync is the API's local durability boundary. It is not a guarantee against every filesystem, device, controller or hardware failure.
 
 ## Consequences
 
-Length framing permits sequential scanning and checksum validation. Append-only writes simplify the on-disk model and avoid in-place record mutation. The trade-off is that compaction, segment rotation, retention and multi-process file locking are not supplied by this decision.
-
-The WAL is a local durability primitive; it is not, by itself, a replicated log or a consensus protocol.
+Sequential scanning and checksum verification are straightforward, and append avoids in-place record mutation. The format does not provide segmentation, compaction, retention, multi-process writer coordination or replication. If a write or sync returns an error, callers must treat the outcome as uncertain and recover by reopening and validating the WAL rather than assuming that no bytes reached storage.
 
 ## Alternatives considered
 
-- Unframed records were rejected because recovery cannot reliably find record boundaries.
-- In-place updates were rejected because they complicate crash recovery.
-- A database dependency was not introduced for this narrowly scoped log primitive.
+- Unframed bytes were rejected because recovery cannot reliably locate records.
+- In-place record updates were rejected because they complicate crash consistency.
+- A database dependency was deferred because this component has a deliberately narrow local-log responsibility.
 
 ## Evidence and revisit
 
-The implementation is in `internal/wal/disk_wal.go`, with tests in the WAL package. Revisit before adding log compaction, multi-process writers or a network replication layer.
+Implementation: `internal/wal/disk_wal.go`; tests: `internal/wal/disk_wal_test.go`. Revisit before introducing concurrent processes, log rotation, compaction, checksummed format versioning or network replication.

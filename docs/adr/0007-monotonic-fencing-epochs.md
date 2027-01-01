@@ -1,30 +1,35 @@
-# ADR-0007: Monotonic Fencing Epochs and Stale-Actor Protection
+# ADR-0007: Monotonic Fencing Epochs for Stale-Actor Rejection
 
 - Status: Accepted
 - Date: 2026-12-12
 
 ## Context
 
-A lease or ownership handoff can leave an old actor running after a newer actor has taken over. A simple boolean saying that an actor is active cannot distinguish a current owner from a delayed process holding stale authority. Fencing tokens address this by assigning increasing epochs and requiring protected operations to reject older epochs.
+A lease expiry or ownership handoff does not stop a paused process from resuming with stale authority. A boolean owner flag cannot order successive owners. Fencing tokens use monotonically increasing epochs so a protected resource can reject an operation from an older owner.
 
-The current fencing implementation maintains a monotonic epoch guard in process memory.
+The current guard is mutex-protected but stores its epoch only in process memory.
 
 ## Decision
 
-Represent ownership generations with monotonically increasing epochs. A protected operation must compare the supplied epoch with the current accepted epoch and reject stale values. Epoch advancement must never move backwards within the lifetime of the guard.
+Represent ownership generations as unsigned, monotonically increasing epochs.
 
-Document the current scope accurately: the existing guard is process-local. It does not provide globally unique epochs across restarts or multiple nodes without a durable, authoritative allocator and enforcement at the resource being protected.
+- Advance only to a value strictly greater than the current epoch.
+- Reject equal or lower values.
+- Accept an operation only when its supplied epoch equals the guard's current epoch.
+- Keep the check and epoch mutation synchronized within the guard.
+
+The guard is a local primitive only. It does not allocate globally unique epochs, survive restart, coordinate multiple nodes or enforce a token at an external resource boundary.
 
 ## Consequences
 
-Within its current scope, the guard can prevent an older in-process actor from being accepted after a newer epoch has been recorded. Distributed fencing remains incomplete until the protected resource itself validates tokens and the allocator survives restart and coordinates across nodes.
+Within one process lifetime, the guard can reject stale actors after a newer epoch has been recorded. Restart resets the in-memory authority unless a caller supplies a trusted initial value. Distributed fencing requires a durable authoritative allocator and validation by the actual resource performing the protected write; caller-side checks alone are insufficient.
 
 ## Alternatives considered
 
-- A boolean ownership flag was rejected because it cannot order successive owners.
-- Wall-clock timestamps were rejected as fencing tokens because clocks can drift or move.
-- Claiming distributed stale-writer protection from a process-local counter was rejected.
+- A boolean active flag was rejected because it cannot distinguish old and new owners.
+- Wall-clock timestamps were rejected because clocks can drift or move backwards.
+- Claiming distributed stale-writer protection from an in-memory counter was rejected.
 
 ## Evidence and revisit
 
-See `internal/fencing/epoch.go` and tests. Revisit when epoch allocation becomes durable and resource-side validation is implemented.
+Implementation: `internal/fencing/epoch.go`; tests: fencing package tests. Revisit when durable allocation, consensus-backed ownership and resource-side token validation are implemented.

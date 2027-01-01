@@ -1,30 +1,34 @@
-# ADR-0001: Local-First Architecture and System Boundaries
+# ADR-0001: Local-First Architecture and Explicit System Boundaries
 
 - Status: Accepted
 - Date: 2026-12-12
 
 ## Context
 
-Svarga Mesh Core contains packages for storage, consensus state, leases, fencing, audit and control-plane coordination. Their presence can make the system appear more distributed than the current runtime actually is. The daemon exposes health and version endpoints; coordinator state is held in-process. The Raft node models role, term and vote transitions, but the current implementation does not provide peer transport, elections, quorum calculation or replicated log application.
+The repository contains WAL, consensus, state-machine, fencing, lease, policy, audit, control-plane and HTTP-daemon packages. Their presence must not be mistaken for a fully distributed service. The current daemon is a single process: it wires a local coordinator and a local consensus node, while peer transport, election orchestration, quorum commitment, membership management and authenticated inter-node communication are absent.
 
-That distinction is important. Operators must not infer cluster guarantees from package names or design intent.
+A precise boundary is necessary because package-level capabilities, runtime integration and production guarantees are different evidence levels.
 
 ## Decision
 
-Keep the project explicitly local-first. Treat packages as independently testable building blocks, and describe a capability as implemented only when runtime wiring and tests demonstrate it. Do not describe the current repository as a production cluster or a complete Raft implementation.
+Keep the implementation local-first and describe each capability at the level actually demonstrated:
 
-Future distributed behavior must have explicit contracts between transport, consensus, storage and state-machine application, backed by multi-node tests.
+1. **Primitive:** package code and unit tests exist.
+2. **Integrated local path:** the daemon or another runtime entry point wires the primitive.
+3. **Distributed guarantee:** multi-node protocol, failure handling and fault tests demonstrate the guarantee.
+
+Do not promote a primitive or local integration into a cluster or high-availability claim. Any future distributed path must define transport, identity, timeout, persistence, consistency and recovery contracts before being described as complete.
 
 ## Consequences
 
-Local primitives can be developed and verified without overstating availability or consistency. Cluster availability, quorum safety, replicated durability and distributed coordination remain out of scope until implemented. Documentation and operational claims must track executable behavior.
+The project can evolve incrementally without obscuring its limits. The daemon's HTTP API and local persisted consensus state are real integrations; they do not establish cluster availability, leader uniqueness or quorum safety. Operators must treat the service as a local engineering prototype and must not use it as the sole authority for critical distributed writes.
 
 ## Alternatives considered
 
-- Calling the current package set a complete distributed control plane was rejected because package presence is not runtime integration.
-- Removing all foundations until clustering is complete was rejected because local primitives have independent value.
-- Wiring every package into the daemon immediately was deferred until service contracts and security boundaries are defined.
+- Calling the package set a complete distributed control plane was rejected: code presence is not proof of end-to-end behavior.
+- Deferring all implementation until clustering exists was rejected: local durability and policy primitives can be tested independently.
+- Wiring every package into a production topology immediately was rejected until the missing distributed contracts exist.
 
 ## Evidence and revisit
 
-Relevant areas include `cmd/svargad`, `internal/controlplane`, `internal/consensus` and `internal/wal`. Revisit when peer communication, elections and replicated state application exist end to end.
+See `cmd/svargad/main.go`, `internal/controlplane`, `internal/consensus`, `internal/wal` and `docs/ARCHITECTURE.md`. Revisit only when multi-node transport, elections, quorum commit, replicated recovery and fault-injection tests are implemented.
